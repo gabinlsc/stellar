@@ -1,0 +1,78 @@
+import type { Config } from 'tailwindcss';
+
+/**
+ * Design system « glsc.fr » (le même que CONQUEST et CASINO) adapté à l'espace : néo-brutalisme joyeux sur une nuit
+ * étoilée. Cartes crème à contours noirs épais, ombres dures décalées (jaune sur le ciel, noire dans les cartes, via
+ * la variable --pop), pastels vifs ; titres en Fredoka, texte en Space Grotesk.
+ */
+const config: Config = {
+  content: ['./src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        cream: '#FFFDF0',
+        ink: '#111111',
+        banana: '#FFD84D',
+        mint: '#7BE0AD',
+        coral: '#FF9478',
+        sky: '#8FD3FF',
+        peach: '#FFC9A8',
+        lilac: '#C3A6FF',
+        // Ciel de nuit (fond) et ses nuances.
+        night: '#141033',
+        'night-2': '#221A57',
+        'night-3': '#33287A',
+        // Paliers de rareté et nébuleuses.
+        nebula: '#FF8AD8',
+      },
+      fontFamily: {
+        display: ['Fredoka', 'system-ui', 'sans-serif'],
+        sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+      },
+      boxShadow: {
+        'pop-sm': '2px 2px 0 var(--pop)',
+        pop: '4px 4px 0 var(--pop)',
+        'pop-lg': '6px 6px 0 var(--pop)',
+      },
+      borderWidth: { 3: '3px' },
+      keyframes: {
+        // Petit scintillement des étoiles décoratives.
+        twinkle: {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.35' },
+        },
+        // Vaisseau qui flotte.
+        float: {
+          '0%, 100%': { transform: 'translateY(0) rotate(-4deg)' },
+          '50%': { transform: 'translateY(-8px) rotate(2deg)' },
+        },
+        toast: {
+          '0%': { transform: 'translateY(-16px) rotate(-3deg) scale(0.9)', opacity: '0' },
+          '60%': { transform: 'translateY(2px) rotate(1deg) scale(1.03)', opacity: '1' },
+          '100%': { transform: 'translateY(0) rotate(0) scale(1)', opacity: '1' },
+        },
+        pop: {
+          '0%': { transform: 'scale(0.4) rotate(-12deg)', opacity: '0' },
+          '70%': { transform: 'scale(1.12) rotate(3deg)', opacity: '1' },
+          '100%': { transform: 'scale(1) rotate(-3deg)', opacity: '1' },
+        },
+        // Fenêtres : même rebond, mais elles se posent droites (lisibilité).
+        modal: {
+          '0%': { transform: 'translateY(12px) scale(0.94) rotate(-2deg)', opacity: '0' },
+          '70%': { transform: 'translateY(0) scale(1.02) rotate(0.5deg)', opacity: '1' },
+          '100%': { transform: 'translateY(0) scale(1) rotate(0)', opacity: '1' },
+        },
+      },
+      animation: {
+        twinkle: 'twinkle 3s ease-in-out infinite',
+        float: 'float 5s ease-in-out infinite',
+        toast: 'toast 0.35s ease-out',
+        pop: 'pop 0.45s ease-out both',
+        modal: 'modal 0.28s ease-out both',
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;
