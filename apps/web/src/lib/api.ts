@@ -1,4 +1,4 @@
-import type { MeResponse } from '@stellar/shared';
+import type { AttemptResponse, DayView, MeResponse, PlayView } from '@stellar/shared';
 
 /** Relatif : le proxy (nginx ou Caddy en production, le rewrite Next en dev) route /api vers le serveur. */
 const API = '/api';
@@ -48,3 +48,14 @@ export const deleteAccount = (confirm: string) =>
   request<{ ok: true }>('DELETE', '/me', { confirm });
 /** Téléchargement direct (navigation) : le navigateur enregistre le fichier JSON. */
 export const EXPORT_URL = `${API}/me/export`;
+
+// ---------- Jeu ----------
+
+export const fetchDay = () => request<DayView>('GET', '/day');
+/** Commence (ou reprend) la manche classée du jour. */
+export const startRound = (round: number) => request<PlayView>('POST', '/play', { round });
+export const fetchPlay = (id: string) => request<PlayView>('GET', `/play/${id}`);
+export const sendAnswer = (id: string, text: string) =>
+  request<AttemptResponse>('POST', `/play/${id}/answer`, { text });
+export const passQuestion = (id: string) => request<PlayView>('POST', `/play/${id}/pass`);
+export const nextQuestion = (id: string) => request<PlayView>('POST', `/play/${id}/next`);

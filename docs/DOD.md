@@ -62,14 +62,19 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 
 ### Jeu, banque de questions, rareté, social
 
-| Point                                      | État | Preuve  |
-| ------------------------------------------ | ---- | ------- |
-| Manche jouable, chrono serveur, tolérance  | ❌   | phase 2 |
-| Banque de questions, admin, modération     | ❌   | phase 3 |
-| Rareté, recalcul nocturne, bonus, distance | ❌   | phase 4 |
-| Classements, ligues, quêtes, collection    | ❌   | phase 5 |
-| Duels en temps réel                        | ❌   | phase 6 |
-| Archives, mode sans fin, PWA, portfolio    | ❌   | phase 7 |
+| Point                                                                              | État | Preuve                                                                                                  |
+| ---------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------- |
+| Manche jouable de bout en bout (3 × 7, 20 s, une partie classée par manche)        | ✅   | `game.integration.test.ts`, `e2e/play.spec.ts` (ordinateur, téléphone, axe, reprise après rechargement) |
+| Chrono mesuré par le serveur, marge réseau 600 ms, pause pendant la vérification   | ✅   | `round.test.ts`, `game.integration.test.ts` (horloge simulée : 17,5 s, 20,4 s accepté, 20,601 s refusé) |
+| Tolérance : fautes, accents, casse, pluriels, articles, nom de famille seul        | ✅   | `answers.test.ts` (propriétés fast-check contre une distance naïve)                                     |
+| Partie du jour identique pour tous, aucune question avant 365 jours, thèmes variés | ✅   | `schedule.test.ts` (420 jours simulés, 9 000 questions, 110 thèmes)                                     |
+| Minuit : délai de grâce de 3 min, puis questions restantes sans réponse            | ✅   | `game.integration.test.ts`                                                                              |
+| Aucune réponse envoyée au navigateur                                               | ✅   | `game.integration.test.ts`, `e2e/play.spec.ts` (aucun libellé de réponse dans la page ni dans l'API)    |
+| Banque de questions, admin, modération                                             | ❌   | phase 3                                                                                                 |
+| Rareté, recalcul nocturne, bonus, distance                                         | ❌   | phase 4                                                                                                 |
+| Classements, ligues, quêtes, collection                                            | ❌   | phase 5                                                                                                 |
+| Duels en temps réel                                                                | ❌   | phase 6                                                                                                 |
+| Archives, mode sans fin, PWA, portfolio                                            | ❌   | phase 7                                                                                                 |
 
 ### Fiabilité et exploitation
 

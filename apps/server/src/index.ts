@@ -5,6 +5,7 @@ import { migrate } from './db/migrations';
 import { Metrics } from './metrics';
 import { createRedis, redisIsUp } from './redis';
 import { createServices } from './services';
+import { importBank, readBank } from './bank/importer';
 
 async function main(): Promise<void> {
   const env = parseServerEnv(process.env);
@@ -15,6 +16,20 @@ async function main(): Promise<void> {
   metrics.bind({ redisUp: () => redisIsUp(redis) });
 
   const services = createServices(env, pool);
+  // Banque de questions : importée à chaque démarrage (idempotent). Un fichier invalide n'empêche pas de servir
+  // les questions déjà en base.
+  if (env.BANK_DIR) {
+    try {
+      const report = await importBank(pool, await readBank(env.BANK_DIR), {
+        autoApproveTest: env.BANK_AUTO_APPROVE_TEST,
+      });
+      console.log(`[banque] ${JSON.stringify(report)}`);
+    } catch (err) {
+      console.error(`[banque] import refusé : ${err instanceof Error ? err.message : String(err)}`);
+    }
+  } else {
+    console.log('[banque] BANK_DIR absent : aucune question importée');
+  }
   const app = await buildApp(env, { db: pool, redis, metrics, services });
   if (env.PROFILES_URL) app.log.info('profils des jeux de glsc.fr activés');
   if (env.RESULTS_FILE) app.log.info({ file: env.RESULTS_FILE }, 'résultats de games.glsc.fr');

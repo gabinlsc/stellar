@@ -10,6 +10,7 @@ import { redisIsUp, type Redis } from './redis';
 import { registerSession } from './plugins/session';
 import { registerAccountRoutes } from './routes/account';
 import { registerAdminRoutes } from './routes/admin';
+import { registerGameRoutes } from './routes/game';
 import { createServices, type Services } from './services';
 
 declare module 'fastify' {
@@ -128,6 +129,7 @@ export async function buildApp(env: ServerEnv, deps: AppDeps): Promise<FastifyIn
         ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       });
       registerAdminRoutes(api, { users: services.users });
+      registerGameRoutes(api, { plays: services.plays });
       done();
     },
     { prefix: '/api' },

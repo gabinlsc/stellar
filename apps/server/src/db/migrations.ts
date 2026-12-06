@@ -58,6 +58,108 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX results_outbox_pending_idx ON results_outbox (id) WHERE written_at IS NULL;
     `,
   },
+  {
+    id: '004_bank_and_plays',
+    sql: `
+      -- Banque de questions, importée depuis le dépôt privé (jamais servie telle quelle au site). Un lot se valide
+      -- d'un coup dans l'admin ; seules les questions des lots validés entrent dans les parties.
+      CREATE TABLE question_batches (
+        batch        text PRIMARY KEY,
+        status       text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+        imported_at  timestamptz NOT NULL DEFAULT now(),
+        reviewed_at  timestamptz
+      );
+
+      CREATE TABLE questions (
+        id            text PRIMARY KEY,
+        batch         text NOT NULL REFERENCES question_batches(batch),
+        theme         text NOT NULL,
+        difficulty    smallint NOT NULL CHECK (difficulty BETWEEN 1 AND 3),
+        prompt        text NOT NULL,
+        anecdote      text NOT NULL,
+        source_title  text NOT NULL,
+        source_url    text NOT NULL,
+        event         jsonb,
+        content_hash  text NOT NULL,
+        -- Retirée de la banque (ou écartée par l'admin) : plus jamais programmée, l'historique reste.
+        retired       boolean NOT NULL DEFAULT false,
+        last_used     date,
+        updated_at    timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX questions_batch_idx ON questions (batch);
+
+      CREATE TABLE question_answers (
+        question_id  text NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+        id           text NOT NULL,
+        label        text NOT NULL,
+        variants     text[] NOT NULL DEFAULT '{}',
+        prior_share  real NOT NULL CHECK (prior_share > 0 AND prior_share <= 1),
+        person       boolean NOT NULL DEFAULT false,
+        retired      boolean NOT NULL DEFAULT false,
+        PRIMARY KEY (question_id, id)
+      );
+
+      -- Partie du jour : fixée une fois pour toutes à la première demande du jour, identique pour tous.
+      CREATE TABLE daily_rounds (
+        day          date NOT NULL,
+        round        smallint NOT NULL CHECK (round BETWEEN 1 AND 3),
+        position     smallint NOT NULL CHECK (position BETWEEN 1 AND 7),
+        question_id  text NOT NULL REFERENCES questions(id),
+        PRIMARY KEY (day, round, position),
+        UNIQUE (day, question_id)
+      );
+
+      -- Une manche jouée. La partie classée est la première de chaque manche du jour (une seule par joueur).
+      CREATE TABLE plays (
+        id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day              date NOT NULL,
+        round            smallint NOT NULL CHECK (round BETWEEN 1 AND 3),
+        ranked           boolean NOT NULL,
+        -- asking : question affichée, chrono en cours ; between : question terminée, anecdote affichée ; finished.
+        state            text NOT NULL CHECK (state IN ('asking', 'between', 'finished')),
+        position         smallint NOT NULL DEFAULT 1 CHECK (position BETWEEN 1 AND 7),
+        shown_at         timestamptz,
+        paused_ms        integer NOT NULL DEFAULT 0,
+        attempts         smallint NOT NULL DEFAULT 0,
+        last_attempt_at  timestamptz,
+        started_at       timestamptz NOT NULL DEFAULT now(),
+        finished_at      timestamptz
+      );
+      CREATE UNIQUE INDEX plays_ranked_once ON plays (user_id, day, round) WHERE ranked;
+      CREATE INDEX plays_day_idx ON plays (day, round) WHERE ranked;
+
+      -- Bilan de chaque question d'une manche (réponse retenue ou rien).
+      CREATE TABLE play_answers (
+        play_id      uuid NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+        position     smallint NOT NULL,
+        question_id  text NOT NULL REFERENCES questions(id),
+        answer_id    text,
+        elapsed_ms   integer,
+        last_second  boolean NOT NULL DEFAULT false,
+        outcome      text NOT NULL CHECK (outcome IN ('answered', 'passed', 'timeout', 'exhausted', 'expired')),
+        PRIMARY KEY (play_id, position)
+      );
+      CREATE INDEX play_answers_question_idx ON play_answers (question_id, answer_id);
+
+      -- Tous les essais, acceptés ou non : les refusés alimentent la file de modération (réponses inconnues).
+      CREATE TABLE attempts (
+        id                 bigserial PRIMARY KEY,
+        play_id            uuid NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+        position           smallint NOT NULL,
+        question_id        text NOT NULL REFERENCES questions(id),
+        raw                text NOT NULL,
+        normalized         text NOT NULL,
+        normalize_version  smallint NOT NULL,
+        answer_id          text,
+        verdict            text NOT NULL CHECK (verdict IN ('accepted', 'refused', 'ambiguous', 'late')),
+        elapsed_ms         integer,
+        created_at         timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX attempts_question_idx ON attempts (question_id, normalized) WHERE answer_id IS NULL;
+      CREATE INDEX attempts_play_idx ON attempts (play_id);
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;
