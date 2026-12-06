@@ -62,6 +62,17 @@ export function fixtureQuestion(n: number): BankQuestion {
     })),
     anecdote: `Anecdote d’essai n° ${n} : la lumière du Soleil met environ 8 minutes à nous parvenir.`,
     source: { title: 'Source d’essai', url: 'https://example.org/stellar-essai' },
+    // Événement spatial : vrai/faux (bonne réponse : vrai) une question sur deux, QCM (bonne réponse : la première)
+    // pour les autres.
+    event:
+      n % 2 === 0
+        ? { kind: 'truefalse', prompt: `${TEST_PREFIX} Le Soleil est une étoile ?`, answer: true }
+        : {
+            kind: 'choice',
+            prompt: `${TEST_PREFIX} Quelle planète est la plus proche du Soleil ?`,
+            choices: ['Mercure', 'Vénus', 'Mars'],
+            answer: 0,
+          },
   };
 }
 

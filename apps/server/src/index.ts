@@ -55,6 +55,11 @@ async function main(): Promise<void> {
       await services.results.flush();
     });
   }
+  // Recalcul de la nuit : dès que la journée est close (minuit + délai de grâce), puis après chaque correction.
+  every(60_000, 'recalcul', async () => {
+    const days = await services.scoring.tick(services.plays);
+    if (days.length) app.log.info({ days }, 'journées recalculées');
+  });
   // RGPD : sessions expirées, comptes d'appareil inaccessibles, données anciennes.
   every(3_600_000, 'purge', async () => {
     const done = await services.privacy.purge();

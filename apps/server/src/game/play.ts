@@ -1,6 +1,11 @@
 import type pg from 'pg';
 import {
   DAY_GRACE_MS,
+  EVENT_CAP,
+  EVENT_MS,
+  EVENT_NAMES,
+  LAST_SECOND_BONUS,
+  LATENCY_GRACE_MS,
   MAX_ATTEMPTS,
   MIN_ATTEMPT_GAP_MS,
   NORMALIZE_VERSION,
@@ -16,7 +21,11 @@ import {
   parisMidnight,
   remainingMs,
   roundUnlocked,
+  seedOf,
   type AttemptResponse,
+  type BankEvent,
+  type EventView,
+  type Tier,
   type AttemptVerdict,
   type DayView,
   type PlayView,
@@ -27,6 +36,7 @@ import { AppError } from '../http-error';
 import { inTx } from '../users/service';
 import type { AnswerBooks } from './answers';
 import type { DailyService } from './daily';
+import type { ScoringService } from './scoring';
 
 type Outcome = 'answered' | 'passed' | 'timeout' | 'exhausted' | 'expired';
 
@@ -36,12 +46,17 @@ interface PlayRow {
   day: string;
   round: number;
   ranked: boolean;
-  state: 'asking' | 'between' | 'finished';
+  state: 'asking' | 'between' | 'event' | 'finished';
   position: number;
   shown_at: Date | null;
   paused_ms: number;
   attempts: number;
   last_attempt_at: Date | null;
+  score: number;
+  final: boolean;
+  event_state: 'none' | 'pending' | 'shown' | 'won' | 'lost';
+  event_question: string | null;
+  event_shown_at: Date | null;
 }
 
 /** Contestations par joueur et par 24 h (au-delà, c'est de l'abus : la file de modération reste lisible). */
@@ -62,6 +77,7 @@ export class PlayService {
     private readonly db: Db,
     private readonly daily: DailyService,
     private readonly books: AnswerBooks,
+    private readonly scoring: ScoringService,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -72,8 +88,8 @@ export class PlayService {
     const ready = (await this.daily.rounds(day)) !== null;
     const plays = userId
       ? (
-          await this.db.query<{ id: string; round: number; state: string }>(
-            'SELECT id, round, state FROM plays WHERE user_id = $1 AND day = $2 AND ranked',
+          await this.db.query<{ id: string; round: number; state: string; score: number }>(
+            'SELECT id, round, state, score FROM plays WHERE user_id = $1 AND day = $2 AND ranked',
             [userId, day],
           )
         ).rows
@@ -92,7 +108,7 @@ export class PlayService {
           : ready && roundUnlocked(round, finished)
             ? 'open'
             : 'locked';
-        return { round, status, playId: p?.id ?? null };
+        return { round, status, playId: p?.id ?? null, score: p ? p.score : null };
       }),
       nextDayAt: new Date(nextParisMidnight(at)).toISOString(),
     };
@@ -240,7 +256,16 @@ export class PlayService {
   /** Affiche la question suivante : son chrono part maintenant. */
   async next(userId: string, playId: string): Promise<PlayView> {
     return this.withPlay(userId, playId, async (tx, play, at) => {
-      if (play.state === 'between') {
+      if (play.state === 'between' && play.event_state === 'pending') {
+        // Événement spatial entre deux questions : son propre chrono, court.
+        play.state = 'event';
+        play.event_state = 'shown';
+        play.event_shown_at = new Date(at);
+        await tx.query(
+          `UPDATE plays SET state = 'event', event_state = 'shown', event_shown_at = $2 WHERE id = $1`,
+          [play.id, play.event_shown_at],
+        );
+      } else if (play.state === 'between') {
         play.position++;
         play.state = 'asking';
         play.shown_at = new Date(at);
@@ -258,7 +283,49 @@ export class PlayService {
     });
   }
 
+  /** Réponse à l'événement spatial en cours : bonus de distance si elle est juste, rien sinon. */
+  async answerEvent(userId: string, playId: string, choice: boolean | number): Promise<PlayView> {
+    return this.withPlay(userId, playId, async (tx, play) => {
+      if (play.state === 'event') {
+        const event = await this.eventOf(tx, play.event_question!);
+        await this.endEvent(tx, play, choice === event.answer ? 'won' : 'lost');
+      }
+      return this.render(tx, play);
+    });
+  }
+
+  /**
+   * Journée close : termine les manches abandonnées (questions restantes sans réponse). Appelé avant le recalcul de
+   * la nuit, pour que tous les joueurs du jour soient comptés.
+   */
+  async closeDay(day: string): Promise<number> {
+    const { rows } = await this.db.query<{ id: string; user_id: string }>(
+      `SELECT id, user_id FROM plays WHERE day = $1 AND state <> 'finished'`,
+      [day],
+    );
+    for (const r of rows) await this.withPlay(r.user_id, r.id, () => Promise.resolve());
+    return rows.length;
+  }
+
   // ---------- interne ----------
+
+  private async eventOf(tx: pg.PoolClient, questionId: string): Promise<BankEvent> {
+    const { rows } = await tx.query<{ event: BankEvent }>(
+      'SELECT event FROM questions WHERE id = $1',
+      [questionId],
+    );
+    return rows[0]!.event;
+  }
+
+  private async endEvent(tx: pg.PoolClient, play: PlayRow, result: 'won' | 'lost'): Promise<void> {
+    play.state = 'between';
+    play.event_state = result;
+    await tx.query(`UPDATE plays SET state = 'between', event_state = $2 WHERE id = $1`, [
+      play.id,
+      result,
+    ]);
+    play.score = await this.scoring.refreshPlay(tx, play.id);
+  }
 
   /** Charge la manche verrouillée, applique les délais écoulés (temps, fin de journée), puis exécute `fn`. */
   private async withPlay<T>(
@@ -286,6 +353,12 @@ export class PlayService {
       answerElapsedMs(play.shown_at!.getTime(), play.paused_ms, at) === null
     ) {
       await this.close(tx, play, await this.questionAt(tx, play, play.position), 'timeout');
+    }
+    if (
+      play.state === 'event' &&
+      at - play.event_shown_at!.getTime() > EVENT_MS + LATENCY_GRACE_MS
+    ) {
+      await this.endEvent(tx, play, 'lost');
     }
     // (close() a pu terminer la manche : relire l'état.)
     if ((play.state as PlayRow['state']) !== 'finished' && at > dayDeadline(play.day)) {
@@ -327,6 +400,42 @@ export class PlayService {
         outcome,
       ],
     );
+    if (answer) {
+      const r = await this.scoring.live(tx, play.day, questionId, answer.answerId);
+      await tx.query(
+        `UPDATE play_answers SET share = $3, tier = $4, points = $5 WHERE play_id = $1 AND position = $2`,
+        [
+          play.id,
+          play.position,
+          r.share,
+          r.tier,
+          Math.round(r.points * (answer.lastSecond ? 1 + LAST_SECOND_BONUS : 1)),
+        ],
+      );
+    }
+    play.score = await this.scoring.refreshPlay(tx, play.id);
+    if (
+      play.position < QUESTIONS_PER_ROUND &&
+      play.event_state === 'none' &&
+      answer &&
+      play.ranked
+    ) {
+      // Au-delà du cap, l'événement de la question qui vient d'être jouée (s'il y en a un) survient.
+      const base = await tx.query<{ base: number; has_event: boolean }>(
+        `SELECT coalesce(sum(points), 0)::int AS base,
+                (SELECT event IS NOT NULL FROM questions WHERE id = $2) AS has_event
+         FROM play_answers WHERE play_id = $1`,
+        [play.id, questionId],
+      );
+      if (base.rows[0]!.has_event && base.rows[0]!.base >= EVENT_CAP) {
+        play.event_state = 'pending';
+        play.event_question = questionId;
+        await tx.query(
+          `UPDATE plays SET event_state = 'pending', event_question = $2 WHERE id = $1`,
+          [play.id, questionId],
+        );
+      }
+    }
     if (play.position >= QUESTIONS_PER_ROUND) {
       await this.finish(tx, play, this.now());
     } else {
@@ -337,6 +446,7 @@ export class PlayService {
 
   private async finish(tx: pg.PoolClient, play: PlayRow, at: number): Promise<void> {
     play.state = 'finished';
+    play.score = await this.scoring.refreshPlay(tx, play.id);
     await tx.query(`UPDATE plays SET state = 'finished', finished_at = $2 WHERE id = $1`, [
       play.id,
       new Date(at),
@@ -363,8 +473,11 @@ export class PlayService {
       source_url: string;
       refused: string | null;
       contest: string | null;
+      tier: Tier | null;
+      points: number;
     }>(
       `SELECT a.position, q.prompt, coalesce(qa.label, md.label) AS label, a.elapsed_ms, a.last_second, q.anecdote,
+              a.tier, a.points,
               q.source_title, q.source_url, c.status AS contest,
               CASE WHEN a.answer_id IS NULL THEN (
                 SELECT t.raw FROM attempts t
@@ -380,6 +493,16 @@ export class PlayService {
        WHERE a.play_id = $1 ORDER BY a.position`,
       [play.id],
     );
+    let event: EventView | null = null;
+    if (play.state === 'event') {
+      const e = await this.eventOf(tx, play.event_question!);
+      event = {
+        name: EVENT_NAMES[seedOf(`${play.id}:event`) % EVENT_NAMES.length]!,
+        prompt: e.prompt,
+        choices: e.kind === 'choice' ? e.choices : null,
+        remainingMs: Math.max(0, EVENT_MS - (this.now() - play.event_shown_at!.getTime())),
+      };
+    }
     let current: PlayView['current'] = null;
     if (play.state === 'asking') {
       const id = await this.questionAt(tx, play, play.position);
@@ -412,9 +535,16 @@ export class PlayService {
         refused: r.refused,
         contest:
           (r.contest as QuestionOutcome['contest'] | null) ?? (r.refused ? 'available' : 'none'),
+        tier: r.label ? r.tier : null,
+        points: r.label ? r.points : 0,
       })),
       current,
+      event,
+      eventResult:
+        play.event_state === 'won' || play.event_state === 'lost' ? play.event_state : null,
       finished: play.state === 'finished',
+      score: play.score,
+      final: play.final,
     };
   }
 

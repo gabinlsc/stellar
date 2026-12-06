@@ -70,7 +70,7 @@ test('« Je conteste », puis l’administrateur accepte : la manche est crédit
   // Côté joueur : la question compte désormais.
   await page.reload();
   await page.getByRole('button', { name: 'Reprendre la manche 1' }).click();
-  await expect(page.getByRole('heading', { name: 'Quasi-étoile' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Quasi-étoile/ })).toBeVisible();
   await expect(page.getByText('Contestation acceptée : ta réponse compte.')).toBeVisible();
   expect(problems).toEqual([]);
 });

@@ -197,6 +197,47 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX contests_user_idx ON contests (user_id, created_at);
     `,
   },
+  {
+    id: '006_scoring',
+    sql: `
+      -- Rareté et points de chaque réponse : estimation au moment de la réponse, puis valeur définitive au recalcul
+      -- de la nuit (share = part estimée des autres joueurs du jour, tier = niveau de rareté).
+      ALTER TABLE play_answers ADD COLUMN share real;
+      ALTER TABLE play_answers ADD COLUMN tier text;
+      ALTER TABLE play_answers ADD COLUMN points integer NOT NULL DEFAULT 0;
+
+      -- Score de la manche (points entiers ; la distance en découle). final : fixé par le recalcul de la nuit.
+      ALTER TABLE plays ADD COLUMN score integer NOT NULL DEFAULT 0;
+      ALTER TABLE plays ADD COLUMN final boolean NOT NULL DEFAULT false;
+      -- Événement spatial (un au plus par manche) : pending (prévu après la question en cours), shown, won, lost.
+      ALTER TABLE plays ADD COLUMN event_state text NOT NULL DEFAULT 'none'
+        CHECK (event_state IN ('none', 'pending', 'shown', 'won', 'lost'));
+      ALTER TABLE plays ADD COLUMN event_question text REFERENCES questions(id);
+      ALTER TABLE plays ADD COLUMN event_shown_at timestamptz;
+      ALTER TABLE plays DROP CONSTRAINT plays_state_check;
+      ALTER TABLE plays ADD CONSTRAINT plays_state_check CHECK (state IN ('asking', 'between', 'event', 'finished'));
+
+      -- Recalcul de la nuit : une ligne par journée calculée ; dirty quand la modération corrige après coup.
+      CREATE TABLE day_scores (
+        day          date PRIMARY KEY,
+        computed_at  timestamptz NOT NULL DEFAULT now(),
+        players      integer NOT NULL,
+        dirty        boolean NOT NULL DEFAULT false
+      );
+
+      -- Classement définitif du jour : meilleure manche de chaque joueur. reported : déjà envoyé à results.jsonl.
+      CREATE TABLE day_results (
+        day       date NOT NULL,
+        user_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        play_id   uuid NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+        score     integer NOT NULL,
+        rank      integer NOT NULL,
+        reported  boolean NOT NULL DEFAULT false,
+        PRIMARY KEY (day, user_id)
+      );
+      CREATE INDEX day_results_rank_idx ON day_results (day, rank);
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;

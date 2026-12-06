@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_ANSWER_LENGTH } from './answers';
+import type { Tier } from './scoring';
 
 /**
  * Règles d'une manche : nombre de questions, chrono, enchaînement. Le serveur applique ces règles avec SON horloge ;
@@ -26,6 +27,16 @@ export const MIN_ATTEMPT_GAP_MS = 400;
  * restantes comptent comme sans réponse. Les archives et le recalcul de la nuit attendent la fin de ce délai.
  */
 export const DAY_GRACE_MS = 3 * 60_000;
+/** Temps pour répondre à un événement spatial (vrai/faux ou QCM). */
+export const EVENT_MS = 10_000;
+
+/** Événements spatiaux : le nom change, la règle est la même (une question rapide, un bonus si c'est juste). */
+export const EVENT_NAMES = [
+  'Pluie d’astéroïdes',
+  'Tempête solaire',
+  'Éruption de rayons gamma',
+  'Vent solaire',
+] as const;
 
 /** Temps restant d'une question à l'instant `now` (ms, jamais négatif). Le chrono ne tourne pas pendant les pauses. */
 export function remainingMs(shownAt: number, pausedMs: number, now: number): number {
@@ -64,6 +75,19 @@ export const contestSchema = z.object({
   position: z.number().int().min(1).max(QUESTIONS_PER_ROUND),
 });
 export const attemptSchema = z.object({ text: z.string().max(MAX_ANSWER_LENGTH * 2) });
+/** Réponse à un événement : vrai/faux (booléen) ou index du choix (QCM). */
+export const eventAnswerSchema = z.object({
+  choice: z.union([z.boolean(), z.number().int().min(0).max(3)]),
+});
+
+/** Événement spatial en cours, tel que le joueur le voit (jamais la bonne réponse). */
+export interface EventView {
+  name: string;
+  prompt: string;
+  /** Vrai/faux : pas de choix ; QCM : les choix, dans l'ordre. */
+  choices: string[] | null;
+  remainingMs: number;
+}
 
 /** Question telle que le joueur la voit : jamais une réponse. */
 export interface QuestionView {
@@ -100,6 +124,10 @@ export interface QuestionOutcome {
    * contestation. `none` : rien à contester.
    */
   contest: 'none' | 'available' | 'open' | 'accepted' | 'rejected';
+  /** Niveau de rareté (estimation en journée, définitif après le recalcul de la nuit). */
+  tier: Tier | null;
+  /** Points de la réponse, bonus « dernière seconde » compris. */
+  points: number;
 }
 
 /** Réponse à un essai : le verdict et l'état de la manche après coup. */
@@ -118,7 +146,15 @@ export interface PlayView {
   done: QuestionOutcome[];
   /** Question en cours, ou null entre deux questions / à la fin. */
   current: (QuestionView & { attemptsLeft: number }) | null;
+  /** Événement spatial en cours (entre deux questions), ou null. */
+  event: EventView | null;
+  /** Issue de l'événement de la manche, s'il y en a eu un. */
+  eventResult: 'won' | 'lost' | null;
   finished: boolean;
+  /** Score de la manche en points (bonus compris) ; la distance en découle. */
+  score: number;
+  /** Vrai une fois le recalcul de la nuit passé : le score ne bougera plus. */
+  final: boolean;
 }
 
 export interface DayView {
@@ -129,6 +165,8 @@ export interface DayView {
     round: number;
     status: 'locked' | 'open' | 'playing' | 'finished';
     playId: string | null;
+    /** Score de la manche (estimation tant que la journée n'est pas recalculée). */
+    score: number | null;
   }[];
   /** Instant (ISO) de la prochaine partie (minuit, heure de Paris). */
   nextDayAt: string;
