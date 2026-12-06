@@ -16,7 +16,8 @@ export PROFILES_URL=http://127.0.0.1:3399
 export GUEST_SIGNUPS_PER_HOUR=100000
 
 # Banque d'essai (questions « [Test] », jamais la vraie banque), validée d'office.
-export BANK_DIR="$(mktemp -d)" BANK_AUTO_APPROVE_TEST=1
+BANK_DIR="$(mktemp -d)"
+export BANK_DIR BANK_AUTO_APPROVE_TEST=1
 (cd apps/server && npx tsx src/bank/fixture-cli.ts "$BANK_DIR" 300 >/dev/null)
 
 psql "$DATABASE_URL" -qc 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;' >/dev/null
