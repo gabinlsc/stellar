@@ -6,6 +6,9 @@ import type {
   AttemptResponse,
   ChestResult,
   DayView,
+  DuelAnswerResponse,
+  DuelHistoryRow,
+  DuelView,
   LeaderboardView,
   LeagueView,
   Period,
@@ -128,3 +131,16 @@ export const createLeague = (name: string) => request<LeagueView>('POST', '/leag
 export const joinLeague = (code: string) => request<LeagueView>('POST', '/leagues/join', { code });
 export const leaveLeague = (code: string) =>
   request<void>('DELETE', `/leagues/${encodeURIComponent(code)}`);
+
+// ---------- Duels ----------
+
+export const fetchCurrentDuel = () => request<{ duel: DuelView | null }>('GET', '/duels/current');
+export const fetchDuel = (id: string) => request<DuelView>('GET', `/duels/${id}`);
+export const fetchDuelHistory = () => request<DuelHistoryRow[]>('GET', '/duels/history');
+export const inviteDuel = () => request<DuelView>('POST', '/duels/invite');
+export const randomDuel = () => request<DuelView>('POST', '/duels/random');
+export const joinDuel = (code: string) => request<DuelView>('POST', '/duels/join', { code });
+export const answerDuel = (id: string, text: string) =>
+  request<DuelAnswerResponse>('POST', `/duels/${id}/answer`, { text });
+export const passDuel = (id: string) => request<DuelView>('POST', `/duels/${id}/pass`);
+export const leaveDuel = (id: string) => request<DuelView>('POST', `/duels/${id}/leave`);

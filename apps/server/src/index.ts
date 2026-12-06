@@ -5,6 +5,7 @@ import { migrate } from './db/migrations';
 import { Metrics } from './metrics';
 import { createRedis, redisIsUp } from './redis';
 import { createServices } from './services';
+import { attachRealtime } from './realtime';
 import { importBank, readBank } from './bank/importer';
 
 async function main(): Promise<void> {
@@ -31,6 +32,8 @@ async function main(): Promise<void> {
     console.log('[banque] BANK_DIR absent : aucune question importée');
   }
   const app = await buildApp(env, { db: pool, redis, metrics, services });
+  const realtime = attachRealtime(app, env, pool, services.duels);
+  metrics.bind({ redisUp: () => redisIsUp(redis), online: realtime.online });
   if (env.PROFILES_URL) app.log.info('profils des jeux de glsc.fr activés');
   if (env.RESULTS_FILE) app.log.info({ file: env.RESULTS_FILE }, 'résultats de games.glsc.fr');
 
@@ -60,6 +63,8 @@ async function main(): Promise<void> {
     const days = await services.scoring.tick(services.plays);
     if (days.length) app.log.info({ days }, 'journées recalculées');
   });
+  // Duels : filet de sécurité des minuteries (et reprise des duels en cours après un redémarrage).
+  every(2_000, 'duels', () => services.duels.tick());
   // RGPD : sessions expirées, comptes d'appareil inaccessibles, données anciennes.
   every(3_600_000, 'purge', async () => {
     const done = await services.privacy.purge();
@@ -81,6 +86,7 @@ async function main(): Promise<void> {
       app.log.info({ signal }, 'arrêt demandé');
       void (async () => {
         try {
+          await realtime.close();
           await app.close();
           redis.disconnect();
           await pool.end();

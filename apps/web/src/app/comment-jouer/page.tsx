@@ -102,6 +102,29 @@ export default function CommentJouer() {
         Chaque nuit, après minuit, tout est recalculé avec toutes les réponses du jour : c’est ce
         calcul qui fixe le classement définitif.
       </p>
+      <h2>Classements, ligues et quêtes</h2>
+      <p>
+        Avec un profil glsc.fr, ta meilleure manche du jour entre au classement du jour, de la
+        semaine et du mois. Chaque mois est une saison : le podium reste au palmarès. Crée une ligue
+        privée et partage son code à 6 caractères pour te mesurer à tes amis.
+      </p>
+      <p>
+        Trois quêtes du jour, les mêmes pour tout le monde, et des succès à débloquer rapportent des
+        crédits virtuels. Ils servent seulement à changer l’apparence de ton vaisseau, dans le
+        hangar.
+      </p>
+      <h2>Les duels</h2>
+      <p>
+        Défie un ami avec un lien, ou laisse le hasard te trouver un adversaire : vous jouez une
+        manche du jour en même temps, 7 questions de 20 secondes. Une réponse rare rapporte autant
+        de points que dans la partie du jour, et jusqu’à 50 % de plus si elle est donnée vite. Les
+        réponses de ton adversaire ne s’affichent qu’à la fin de chaque question.
+      </p>
+      <p>
+        Une coupure ? Le duel continue sans toi et tu le reprends en rouvrant la page. Abandonner
+        donne la victoire à l’autre. Les duels ne comptent pas pour le classement du jour et ne
+        rapportent aucun crédit : c’est pour la gloire.
+      </p>
       <h2>Rien à gagner, rien à payer</h2>
       <p>{VIRTUAL_NOTICE}</p>
     </LegalPage>

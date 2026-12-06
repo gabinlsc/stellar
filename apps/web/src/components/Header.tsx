@@ -6,6 +6,7 @@ import {
   Play,
   Rocket as RocketIcon,
   Shield,
+  Swords,
   Trophy,
   UserRound,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ export function Header() {
       <nav aria-label="Principale" className="mx-auto flex w-full max-w-5xl flex-wrap gap-2 px-4">
         {nav('/jouer', 'Jouer', Play)}
         {nav('/classement', 'Classement', Trophy)}
+        {nav('/duel', 'Duel', Swords)}
         {nav('/hangar', 'Hangar', RocketIcon)}
         {nav('/comment-jouer', 'Comment jouer', BookOpen)}
         {user?.admin && nav('/admin', 'Administration', Shield)}
