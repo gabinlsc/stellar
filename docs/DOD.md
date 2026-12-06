@@ -86,7 +86,10 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 | Quêtes du jour (identiques pour tous), succès, crédits virtuels crédités une seule fois                    | ✅   | `progress.test.ts`, `social.integration.test.ts` (appels concurrents)                                             |
 | Hangar : vaisseaux, coffres, équipement, jamais sous zéro crédit ; collection de fiches sourcées           | ✅   | `social.integration.test.ts`, `e2e/social.spec.ts`                                                                |
 | Grille de partage en émojis                                                                                | ✅   | `progress.test.ts`, `e2e/play.spec.ts`                                                                            |
-| Duels en temps réel                                                                                        | ❌   | phase 6                                                                                                           |
+| Duels 1 contre 1 (profils glsc.fr) : défi par lien ou adversaire au hasard, manche du jour en même temps   | ✅   | `duels.integration.test.ts`, `e2e/duel.spec.ts` (deux navigateurs, ordinateur et téléphone, axe)                  |
+| Duel : rare et rapide rapporte plus ; réponses et score de l'adversaire cachés jusqu'au dévoilement        | ✅   | `duel.test.ts`, `duels.integration.test.ts`                                                                       |
+| Duel robuste aux déconnexions : reprise au rechargement, partie menée à terme sans personne, abandon       | ✅   | `duels.integration.test.ts` (horloge simulée, filet `tick`), `e2e/duel.spec.ts`                                   |
+| Temps réel : session du jeu obligatoire, origine vérifiée, aucune action de jeu par le WebSocket           | ✅   | `duels.integration.test.ts` (connexions refusées, présence, vues poussées)                                        |
 | Archives, mode sans fin, PWA, portfolio                                                                    | ❌   | phase 7                                                                                                           |
 
 ### Fiabilité et exploitation
@@ -140,7 +143,14 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
   question, aucun ne survient.
 - **Fusion d'un compte d'appareil dans un profil** : crédits, vaisseaux, succès et fiches sont fusionnés ; ce chemin
   n'est couvert que par les tests de fusion des parties, pas par un test dédié à la progression.
-- **Couverture du serveur** : 96,5 % des instructions (objectif 97 %) ; elle sera relevée à l'audit final.
+- **Couverture** : règles pures (`packages/shared`) à 100 % des lignes ; serveur à 95,8 % des instructions et 87 %
+  des branches (seuils CI : 90 % et 80 %). Quelques chemins d'erreur (panne de base pendant une minuterie de duel)
+  ne sont pas couverts.
+- **Duels sur un seul serveur** : le temps réel suppose une seule instance du serveur de jeu (pas d'adaptateur
+  Redis pour Socket.IO). Le déroulé lui-même ne dépend que de Postgres : une seconde instance ne fausserait aucun
+  duel, mais ses pilotes ne seraient prévenus qu'au rechargement ou à la fin du compte à rebours affiché.
+- **Duel sur une manche déjà jouée** : la manche du duel est tirée au hasard parmi les trois du jour ; un pilote
+  peut donc la connaître. Les deux pilotes sont logés à la même enseigne s'ils ont tous deux joué leur journée.
 - **Pas encore en ligne.** Rien n'a encore été exécuté sur le VPS : certificat Let's Encrypt, nginx de glsc.fr et
   service de profils réel ne seront vérifiés qu'au premier déploiement.
 - **Protection de la branche `main`** : le forfait GitHub gratuit ne permet pas de protéger une branche d'un dépôt

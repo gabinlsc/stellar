@@ -301,6 +301,50 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX plays_user_day_idx ON plays (user_id, day) WHERE ranked;
     `,
   },
+  {
+    id: '008_duels',
+    sql: `
+      -- Duels en temps réel (profils glsc.fr). Postgres est la seule vérité : l'état se déduit de la ligne et de
+      -- l'horloge, ce qui survit à un redémarrage et aux déconnexions.
+      CREATE TABLE duels (
+        id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        kind         text NOT NULL CHECK (kind IN ('invite', 'random')),
+        code         text UNIQUE CHECK (code ~ '^[A-Z2-9]{6}$'),
+        status       text NOT NULL CHECK (status IN ('waiting', 'asking', 'reveal', 'finished', 'cancelled')),
+        day          date NOT NULL,
+        round        smallint NOT NULL CHECK (round BETWEEN 1 AND 3),
+        player_a     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        player_b     uuid REFERENCES users(id) ON DELETE CASCADE CHECK (player_b <> player_a),
+        position     smallint NOT NULL DEFAULT 0,
+        -- Début de la phase en cours (question : moment où elle s'affiche, compte à rebours compris).
+        phase_at     timestamptz NOT NULL,
+        forfeit_by   uuid,
+        winner       uuid,
+        created_at   timestamptz NOT NULL DEFAULT now(),
+        finished_at  timestamptz
+      );
+      CREATE INDEX duels_active_idx ON duels (status, phase_at) WHERE status IN ('waiting', 'asking', 'reveal');
+      CREATE INDEX duels_a_idx ON duels (player_a, created_at DESC);
+      CREATE INDEX duels_b_idx ON duels (player_b, created_at DESC);
+
+      -- Réponse de chaque pilote à chaque question (jamais comptée dans la rareté de la partie du jour).
+      CREATE TABLE duel_answers (
+        duel_id          uuid NOT NULL REFERENCES duels(id) ON DELETE CASCADE,
+        user_id          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        position         smallint NOT NULL CHECK (position BETWEEN 1 AND 7),
+        question_id      text NOT NULL,
+        attempts         smallint NOT NULL DEFAULT 0,
+        last_attempt_at  timestamptz,
+        done             boolean NOT NULL DEFAULT false,
+        answer_id        text,
+        share            double precision,
+        tier             text,
+        points           integer NOT NULL DEFAULT 0,
+        elapsed_ms       integer,
+        PRIMARY KEY (duel_id, user_id, position)
+      );
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;

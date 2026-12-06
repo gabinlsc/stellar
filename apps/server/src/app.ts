@@ -10,6 +10,7 @@ import { redisIsUp, type Redis } from './redis';
 import { registerSession } from './plugins/session';
 import { registerAccountRoutes } from './routes/account';
 import { registerAdminRoutes } from './routes/admin';
+import { registerDuelRoutes } from './routes/duels';
 import { registerGameRoutes } from './routes/game';
 import { registerSocialRoutes } from './routes/social';
 import { createServices, type Services } from './services';
@@ -132,6 +133,7 @@ export async function buildApp(env: ServerEnv, deps: AppDeps): Promise<FastifyIn
       });
       registerAdminRoutes(api, { users: services.users, moderation: services.moderation });
       registerGameRoutes(api, { plays: services.plays });
+      registerDuelRoutes(api, { duels: services.duels });
       registerSocialRoutes(api, { progress: services.progress, boards: services.boards });
       done();
     },

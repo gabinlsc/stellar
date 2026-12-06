@@ -7,7 +7,6 @@ import {
   MIN_ATTEMPT_GAP_MS,
   QUESTION_MS,
   QUESTIONS_PER_ROUND,
-  THEMES,
   formatKm,
   scoreToKm,
   shareText,
@@ -41,20 +40,13 @@ import {
   startRound,
 } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
+import { themeLabel } from '@/lib/themes';
 import { SITE_URL } from '@/lib/legal';
 import { shipOf } from '@/lib/ship';
 import { toast, toastError } from '@/lib/toast';
 import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
 import { TierBadge } from './TierBadge';
-
-/** Nom du thème (liste commune avec la banque) ; à défaut, l'identifiant rendu lisible. */
-const themeLabel = (id: string) => {
-  const known = THEMES[id];
-  if (known) return known;
-  const s = id.replace(/-/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
 
 /** Écran de jeu : choix de la manche, questions chronométrées par le serveur, bilan. */
 export function PlayScreen() {
