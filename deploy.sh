@@ -6,7 +6,7 @@
 #     | sudo DOMAIN=stellar.glsc.fr ACME_EMAIL=toi@exemple.fr bash
 #
 # Mises à jour : relancer exactement la même commande (idempotent).
-# Autres commandes : ... | sudo bash -s -- status | logs | down | env | backup | backups | restore | rollback
+# Autres commandes : ... | sudo bash -s -- status | logs | down | env | bank | backup | backups | restore | rollback
 #
 # Reverse proxy : si nginx occupe déjà les ports 80/443 (autres sites sur la machine), le script s'y INTÈGRE
 # (bloc `server` dédié + certificat Let's Encrypt, aucun autre site touché). Sinon, Caddy intégré gère HTTPS.
@@ -131,8 +131,44 @@ set_env() {
   if grep -q "^${k}=" "$f"; then sed -i "s|^${k}=.*|${k}=${esc}|" "$f"; else printf '%s=%s\n' "$k" "$v" >>"$f"; fi
 }
 
+# Banque de questions : copie des lots du dépôt PRIVÉ gabinlsc/stellar-questions dans $INSTALL_DIR/bank (monté en
+# lecture seule dans le serveur, importé à son démarrage). Le jeton (lecture seule) passe par l'environnement de git,
+# jamais par la ligne de commande (invisible dans `ps`). Échec : la banque précédente est gardée.
+# Renvoie 0 si la banque a changé, 1 sinon.
+fetch_bank() {
+  local token dest="$INSTALL_DIR/bank" tmp before after
+  token=$(grep '^QUESTIONS_TOKEN=' "$INSTALL_DIR/.env" 2>/dev/null | cut -d= -f2- || true)
+  if [ -z "$token" ]; then
+    log "⚠ QUESTIONS_TOKEN absent : banque de questions non récupérée (voir docs/DEPLOIEMENT.md)."
+    return 1
+  fi
+  mkdir -p "$dest"
+  before=$(cat "$dest"/lot-*.json 2>/dev/null | sha256sum)
+  tmp=$(mktemp -d)
+  if GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+    GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$token" | base64 -w0)" \
+    git clone -q --depth 1 https://github.com/gabinlsc/stellar-questions.git "$tmp/q" 2>/dev/null \
+    && compgen -G "$tmp/q/lots/lot-*.json" >/dev/null; then
+    rm -rf "$dest.new" && mkdir -p "$dest.new"
+    cp "$tmp"/q/lots/lot-*.json "$dest.new/"
+    chmod 755 "$dest.new" && chmod 644 "$dest.new"/*
+    rm -rf "$dest.old" && mv "$dest" "$dest.old" && mv "$dest.new" "$dest" && rm -rf "$dest.old"
+    log "Banque de questions : $(find "$dest" -name 'lot-*.json' | wc -l) lot(s) récupéré(s)."
+  else
+    log "⚠ Banque de questions injoignable (jeton expiré ou sans accès ?) : la banque précédente est gardée."
+  fi
+  rm -rf "$tmp"
+  after=$(cat "$dest"/lot-*.json 2>/dev/null | sha256sum)
+  [ "$before" != "$after" ]
+}
+
 case "$CMD" in
   status) compose ps; exit 0 ;;
+  # Met à jour la banque de questions seule (nouveau lot écrit) puis redémarre le serveur, qui l'importe.
+  bank)
+    if fetch_bank; then compose restart server; log "Serveur redémarré : nouveaux lots à valider dans /admin."; fi
+    exit 0
+    ;;
   # Sauvegardes de la base (chaque nuit à 3 h 57, 14 jours gardés dans /var/backups/stellar) :
   #   ... | sudo bash -s -- backup            sauvegarde immédiate
   #   ... | sudo bash -s -- backups           liste des sauvegardes
@@ -171,7 +207,7 @@ case "$CMD" in
     exit 0
     ;;
   deploy) ;;
-  *) die "Commande inconnue : $CMD (deploy|status|logs|down|env|backup|backups|restore|rollback)" ;;
+  *) die "Commande inconnue : $CMD (deploy|status|logs|down|env|bank|backup|backups|restore|rollback)" ;;
 esac
 
 # ---------- 1. Paquets de base + Docker ----------
@@ -317,7 +353,11 @@ fi
 # Choix explicite pour les jeux de glsc.fr (sinon : détection automatique à chaque déploiement).
 case "${GLSC_GAMES:-}" in 0|1) set_env GLSC_GAMES "$GLSC_GAMES" ;; esac
 
-# ---------- 6. Build + démarrage, avec retour arrière automatique ----------
+# ---------- 6. Banque de questions ----------
+BANK_CHANGED=0
+if fetch_bank; then BANK_CHANGED=1; fi
+
+# ---------- 7. Build + démarrage, avec retour arrière automatique ----------
 healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' stellar-server-1 2>/dev/null)" = "healthy" ]; }
 wait_healthy() {
   for _ in $(seq 1 60); do
@@ -338,6 +378,11 @@ if ! compose up -d --build --remove-orphans || ! { log "Attente de la santé du 
     die "Mise à jour annulée : la version précédente tourne à nouveau. Voir les journaux ci-dessus."
   fi
   die "Le serveur n'est pas en bonne santé après 2 minutes : voir … | sudo bash -s -- logs"
+fi
+# Banque modifiée sans nouvelle image : le serveur la réimporte au redémarrage.
+if [ "$BANK_CHANGED" = 1 ]; then
+  compose restart server
+  wait_healthy || die "Le serveur ne redémarre pas après la mise à jour de la banque : voir … | sudo bash -s -- logs"
 fi
 # Version saine : elle devient la référence d'un futur retour arrière.
 [ -z "$PREVIOUS" ] || [ "$PREVIOUS" = "$(git -C "$INSTALL_DIR" rev-parse HEAD)" ] || echo "$PREVIOUS" >"$INSTALL_DIR/.deploy-previous"

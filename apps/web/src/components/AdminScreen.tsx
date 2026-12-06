@@ -7,6 +7,7 @@ import type {
   AdminQuestion,
   ModerationItem,
 } from '@stellar/shared';
+import { THEMES } from '@stellar/shared';
 import { AlertTriangle, Check, Download, Eye, EyeOff, Flag, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -186,7 +187,7 @@ function BatchReview({ batch, onClose }: { batch: string; onClose: () => void })
       {data?.questions.map((q) => (
         <article key={q.id} className="card flex flex-col gap-2 p-4" aria-labelledby={`q-${q.id}`}>
           <p className="text-sm font-bold">
-            {q.id} · {q.theme} · {DIFFICULTY[q.difficulty]}
+            {q.id} · {THEMES[q.theme] ?? q.theme} · {DIFFICULTY[q.difficulty]}
             {q.lastUsed && ` · jouée le ${q.lastUsed}`}
             {q.excluded && ' · ÉCARTÉE'}
           </p>

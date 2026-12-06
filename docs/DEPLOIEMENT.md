@@ -16,3 +16,6 @@
    ```
 
 5. **Administration** : `… | bash -s -- env ADMIN_PIDS=<identifiant de ton profil glsc.fr>`.
+6. **Nouveau lot de questions** : une fois poussé sur `main` de `gabinlsc/stellar-questions` (CI verte), le serveur
+   le récupère au prochain déploiement, ou tout de suite avec `… | bash -s -- bank`. Il apparaît « en attente » dans
+   `/admin` : le relire puis le valider. Sous 30 jours de questions validées, l'admin affiche une alerte.
