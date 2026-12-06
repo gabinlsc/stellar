@@ -1,18 +1,23 @@
 'use client';
 
-import type { DayView, PlayView, QuestionOutcome } from '@stellar/shared';
+import type { DayView, EventView, PlayView, QuestionOutcome } from '@stellar/shared';
 import {
+  EVENT_MS,
   MAX_ANSWER_LENGTH,
   MIN_ATTEMPT_GAP_MS,
   QUESTION_MS,
   QUESTIONS_PER_ROUND,
   THEMES,
+  formatKm,
+  scoreToKm,
+  zoneOf,
 } from '@stellar/shared';
-import { Check, Flag, Lock, Play, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
+import { Check, Flag, Lock, Play, RotateCcw, SkipForward, Timer, X, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
+  answerEvent,
   contestAnswer,
   enterOnDevice,
   fetchDay,
@@ -26,6 +31,7 @@ import { formatDateTime } from '@/lib/format';
 import { toastError } from '@/lib/toast';
 import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
+import { TierBadge } from './TierBadge';
 
 /** Nom du thème (liste commune avec la banque) ; à défaut, l'identifiant rendu lisible. */
 const themeLabel = (id: string) => {
@@ -127,6 +133,16 @@ export function PlayScreen() {
             {r.status === 'finished' && (
               <p className="flex items-center gap-2 font-bold">
                 <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> Terminée
+              </p>
+            )}
+            {r.score !== null && r.status === 'finished' && (
+              <p>
+                <span className="font-display text-xl font-bold">
+                  {formatKm(scoreToKm(r.score))}
+                </span>
+                <span className="block text-sm">
+                  {zoneOf(r.score)?.label ?? 'Toujours sur le pas de tir'} · {r.score} points
+                </span>
               </p>
             )}
             {r.status === 'locked' && (
@@ -251,12 +267,43 @@ function RoundScreen({
 
   const last = play.done[play.done.length - 1];
 
+  // Issue de l'événement : affichée juste à sa sortie, pas sur les pauses suivantes.
+  const [eventJust, setEventJust] = useState(false);
+  const hadEvent = useRef(!!play.event);
+  useEffect(() => {
+    if (hadEvent.current && !play.event) setEventJust(true);
+    else if (play.current) setEventJust(false);
+    hadEvent.current = !!play.event;
+  }, [play]);
+
   if (play.finished) return <Recap play={play} onExit={onExit} setPlay={setPlay} />;
+
+  if (play.event) {
+    return (
+      <SpaceEvent
+        play={play}
+        event={play.event}
+        busy={busy}
+        onAnswer={(choice) => act(async () => setPlay(await answerEvent(play.playId, choice)))}
+        onTimeout={() => void fetchPlay(play.playId).then(setPlay).catch(toastError)}
+      />
+    );
+  }
 
   if (!q && last) {
     return (
       <section className="flex flex-col gap-4" aria-labelledby="outcome">
         <Progress play={play} />
+        {eventJust && play.eventResult && (
+          <p
+            className={`card p-4 font-bold ${play.eventResult === 'won' ? 'bg-mint' : 'bg-peach'}`}
+            role="status"
+          >
+            {play.eventResult === 'won'
+              ? 'Événement réussi : ta fusée prend un bon élan !'
+              : 'Raté pour cet événement : rien de perdu, on continue.'}
+          </p>
+        )}
         <Outcome outcome={last} headingId="outcome" playId={play.playId} setPlay={setPlay} />
         <button
           className="btn btn-banana self-start"
@@ -356,9 +403,76 @@ function RoundScreen({
 function Progress({ play }: { play: PlayView }) {
   const n = play.current?.position ?? play.done.length;
   return (
-    <p className="font-display text-lg font-bold">
-      Manche {play.round} · Question {n} sur {QUESTIONS_PER_ROUND}
+    <p className="flex flex-wrap justify-between gap-2 font-display text-lg font-bold">
+      <span>
+        Manche {play.round} · Question {n} sur {QUESTIONS_PER_ROUND}
+      </span>
+      <span aria-label={`Distance parcourue : ${formatKm(scoreToKm(play.score))}`}>
+        🚀 {formatKm(scoreToKm(play.score))}
+      </span>
     </p>
+  );
+}
+
+/** Événement spatial : une question rapide (vrai/faux ou QCM), chronométrée par le serveur. */
+function SpaceEvent({
+  play,
+  event,
+  busy,
+  onAnswer,
+  onTimeout,
+}: {
+  play: PlayView;
+  event: EventView;
+  busy: boolean;
+  onAnswer: (choice: boolean | number) => void;
+  onTimeout: () => void;
+}) {
+  const left = useCountdown(event.remainingMs, `${play.playId}:event`);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  useEffect(() => {
+    if (left > 0) return;
+    const t = setTimeout(onTimeout, 1200);
+    return () => clearTimeout(t);
+  }, [left, onTimeout]);
+  const seconds = Math.ceil(left / 1000);
+  const options: { label: string; value: boolean | number }[] = event.choices
+    ? event.choices.map((label, i) => ({ label, value: i }))
+    : [
+        { label: 'Vrai', value: true },
+        { label: 'Faux', value: false },
+      ];
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="event">
+      <Progress play={play} />
+      <div className="card flex flex-col gap-4 bg-nebula p-5">
+        <p className="flex items-center gap-2 font-display text-lg font-bold">
+          <Zap className="h-6 w-6" strokeWidth={3} aria-hidden /> Événement : {event.name} !
+        </p>
+        <h2 id="event" className="text-2xl sm:text-3xl">
+          {event.prompt}
+        </h2>
+        <p className="font-bold" aria-live="polite">
+          {seconds > 0 ? `${seconds} s pour répondre` : 'Temps écoulé'}
+          <span className="sr-only"> (sur {EVENT_MS / 1000})</span>
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {options.map((o, i) => (
+            <button
+              key={o.label}
+              ref={i === 0 ? first : undefined}
+              className="btn btn-banana"
+              disabled={busy || left <= 0}
+              onClick={() => onAnswer(o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm">Bonne réponse : un bonus de distance. Mauvaise : rien de perdu.</p>
+      </div>
+    </section>
   );
 }
 
@@ -430,6 +544,7 @@ function Outcome({
         {outcome.label ? (
           <>
             <Check className="h-6 w-6" strokeWidth={3} aria-hidden /> {outcome.label}
+            {outcome.tier && <TierBadge tier={outcome.tier} />}
             {outcome.lastSecond && (
               <span className="rounded-full border-3 border-ink bg-banana px-2 text-sm">
                 Dernière seconde !
@@ -442,6 +557,11 @@ function Outcome({
           </>
         )}
       </h2>
+      {outcome.label && (
+        <p className="text-sm">
+          +{outcome.points} points (estimation : la rareté s’affine au fil des joueurs du jour)
+        </p>
+      )}
       <p>
         <span className="font-bold">Le savais-tu ? </span>
         {outcome.anecdote}
@@ -492,15 +612,28 @@ function Recap({
               <span className="font-bold tabular-nums">{d.position}.</span>
               <span className="min-w-0 flex-1">{d.prompt}</span>
               <span className="font-bold">{d.label ?? (d.refused ? `« ${d.refused} »` : '—')}</span>
+              {d.tier && <TierBadge tier={d.tier} small />}
               {d.position !== last?.position && (
                 <Contest outcome={d} playId={play.playId} setPlay={setPlay} compact />
               )}
             </li>
           ))}
         </ol>
-        <p className="text-sm">
-          La distance parcourue et la rareté de tes réponses arrivent très bientôt.
-        </p>
+        <div className="rounded-xl border-3 border-ink bg-night p-4 text-cream">
+          <p className="font-display text-3xl font-bold">{formatKm(scoreToKm(play.score))}</p>
+          <p>
+            {zoneOf(play.score)
+              ? `Zone atteinte : ${zoneOf(play.score)!.label}`
+              : 'Ta fusée n’a pas encore quitté l’atmosphère'}{' '}
+            · {play.score} points
+            {play.eventResult === 'won' && ' · événement réussi'}
+          </p>
+          <p className="text-sm">
+            {play.final
+              ? 'Score définitif, recalculé avec toutes les réponses de la journée.'
+              : 'Estimation : la rareté de tes réponses est recalculée cette nuit avec celles de tous les joueurs du jour.'}
+          </p>
+        </div>
         <div className="flex flex-wrap gap-3">
           <button className="btn btn-banana" onClick={onExit}>
             Retour aux manches

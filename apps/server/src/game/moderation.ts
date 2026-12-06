@@ -2,6 +2,7 @@ import {
   STOCK_ALERT_DAYS,
   addDays,
   isLastSecond,
+  LAST_SECOND_BONUS,
   parisDay,
   type AdminBatch,
   type AdminBatchPage,
@@ -16,6 +17,7 @@ import { AppError } from '../http-error';
 import { inTx } from '../users/service';
 import { moderatedAnswerId, type AnswerBooks } from './answers';
 import type { DailyService } from './daily';
+import type { ScoringService } from './scoring';
 
 const PAGE_SIZE = 25;
 
@@ -56,6 +58,7 @@ export class ModerationService {
     private readonly db: Db,
     private readonly books: AnswerBooks,
     private readonly daily: DailyService,
+    private readonly scoring: ScoringService,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -281,8 +284,13 @@ export class ModerationService {
     answerId: string,
   ): Promise<number> {
     const since = addDays(parisDay(this.now()), -1);
-    const { rows } = await tx.query<{ play_id: string; position: number; elapsed_ms: number }>(
-      `SELECT DISTINCT ON (t.play_id, t.position) t.play_id, t.position, t.elapsed_ms
+    const { rows } = await tx.query<{
+      play_id: string;
+      position: number;
+      elapsed_ms: number;
+      day: string;
+    }>(
+      `SELECT DISTINCT ON (t.play_id, t.position) t.play_id, t.position, t.elapsed_ms, p.day
        FROM attempts t
        JOIN play_answers a ON a.play_id = t.play_id AND a.position = t.position
        JOIN plays p ON p.id = t.play_id
@@ -297,7 +305,21 @@ export class ModerationService {
          WHERE play_id = $1 AND position = $2`,
         [r.play_id, r.position, answerId, r.elapsed_ms, isLastSecond(r.elapsed_ms)],
       );
+      const live = await this.scoring.live(tx, r.day, questionId, answerId);
+      await tx.query(
+        `UPDATE play_answers SET share = $3, tier = $4, points = $5 WHERE play_id = $1 AND position = $2`,
+        [
+          r.play_id,
+          r.position,
+          live.share,
+          live.tier,
+          Math.round(live.points * (isLastSecond(r.elapsed_ms) ? 1 + LAST_SECOND_BONUS : 1)),
+        ],
+      );
+      await this.scoring.refreshPlay(tx, r.play_id);
     }
+    // Journées déjà recalculées : le recalcul sera refait avec ces réponses.
+    await this.scoring.markDirty(tx, [...new Set(rows.map((r) => r.day))]);
     await tx.query(
       `UPDATE attempts t SET answer_id = $3 WHERE t.question_id = $1 AND ${KEY_SQL} = $2 AND t.answer_id IS NULL`,
       [questionId, key, answerId],

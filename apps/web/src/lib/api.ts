@@ -70,6 +70,8 @@ export const sendAnswer = (id: string, text: string) =>
   request<AttemptResponse>('POST', `/play/${id}/answer`, { text });
 export const passQuestion = (id: string) => request<PlayView>('POST', `/play/${id}/pass`);
 export const nextQuestion = (id: string) => request<PlayView>('POST', `/play/${id}/next`);
+export const answerEvent = (id: string, choice: boolean | number) =>
+  request<PlayView>('POST', `/play/${id}/event`, { choice });
 export const contestAnswer = (id: string, position: number) =>
   request<PlayView>('POST', `/play/${id}/contest`, { position });
 

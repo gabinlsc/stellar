@@ -193,6 +193,15 @@ describe.skipIf(!TEST_DB)('manche jouable : banque, partie du jour, chrono serve
     r = await answer(c, id, 'Lune');
     expect(r.result).toMatchObject({ verdict: 'accepted', lastSecond: true, elapsedMs: 17_500 });
 
+    // Cap de points dépassé : un événement spatial survient avant la question suivante. Mauvaise réponse : rien.
+    p = (await c.post(`/api/play/${id}/next`)).json<PlayView>();
+    expect(p.current).toBeNull();
+    expect(p.event).toMatchObject({ remainingMs: 10_000 });
+    p = (
+      await c.post(`/api/play/${id}/event`, { choice: p.event!.choices ? 2 : false })
+    ).json<PlayView>();
+    expect(p).toMatchObject({ event: null, eventResult: 'lost' });
+
     // Q5 : arrivée juste après 20 s (marge réseau) : acceptée, temps plafonné à 20 s.
     await c.post(`/api/play/${id}/next`);
     t += QUESTION_MS + 400;

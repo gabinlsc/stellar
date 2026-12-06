@@ -41,7 +41,66 @@ export default function CommentJouer() {
       <h2>Plus c’est rare, plus tu vas loin</h2>
       <p>
         Une bonne réponse que tout le monde donne te fait à peine décoller. Une bonne réponse rare
-        t’envoie beaucoup plus loin. Ton score se lit comme une distance parcourue depuis la Terre.
+        t’envoie beaucoup plus loin. La rareté, c’est la part des autres joueurs du jour qui ont
+        donné la même réponse. Au début de la journée, on part d’une estimation écrite avec la
+        question ; plus il y a de joueurs, plus leurs vraies réponses comptent.
+      </p>
+      <p>Six niveaux, du plus courant au plus rare :</p>
+      <ul>
+        <li>
+          <strong>Satellite</strong> : au moins 20 % des joueurs ;
+        </li>
+        <li>
+          <strong>Comète</strong> : de 8 à 20 % ;
+        </li>
+        <li>
+          <strong>Nébuleuse</strong> : de 3 à 8 % ;
+        </li>
+        <li>
+          <strong>Pulsar</strong> : de 1 à 3 % ;
+        </li>
+        <li>
+          <strong>Supernova</strong> : de 0,3 à 1 % ;
+        </li>
+        <li>
+          <strong>Trou noir</strong> : moins de 0,3 %.
+        </li>
+      </ul>
+      <p>Et un palier secret, pour les réponses vraiment uniques. À toi de le trouver.</p>
+      <h2>Les bonus</h2>
+      <ul>
+        <li>
+          <strong>Série</strong> : à partir de deux réponses rares d’affilée (Pulsar ou plus rare),
+          +5 % par réponse rare de plus, jusqu’à +25 %.
+        </li>
+        <li>
+          <strong>Dernière seconde</strong> : +10 % sur une réponse validée dans les 3 dernières
+          secondes.
+        </li>
+        <li>
+          <strong>Sans-faute</strong> : +5 % pour 7 bonnes réponses sur 7.
+        </li>
+        <li>
+          <strong>Chasseur de raretés</strong> : +10 % pour au moins 5 réponses rares dans la
+          manche.
+        </li>
+        <li>
+          <strong>Événement spatial</strong> : une fois bien lancé, une pluie d’astéroïdes ou une
+          tempête solaire peut survenir entre deux questions. Une question rapide en vrai ou faux ou
+          à choix multiple, 10 secondes : la bonne réponse te donne un bonus de distance.
+        </li>
+      </ul>
+      <h2>Ta distance</h2>
+      <p>
+        Ton score, en points, se lit comme une distance parcourue depuis la Terre : atmosphère,
+        orbite basse (ISS), orbite géostationnaire, Lune, Mars, ceinture d’astéroïdes, Jupiter,
+        Saturne, Uranus, Neptune, Pluton, héliopause… Une manche parfaite rejoint Voyager 1, à 25
+        milliards de kilomètres. Seule ta meilleure manche du jour compte.
+      </p>
+      <p>
+        Pendant la journée, ta distance est une estimation qui bouge avec les réponses des autres.
+        Chaque nuit, après minuit, tout est recalculé avec toutes les réponses du jour : c’est ce
+        calcul qui fixe le classement définitif.
       </p>
       <h2>Rien à gagner, rien à payer</h2>
       <p>{VIRTUAL_NOTICE}</p>

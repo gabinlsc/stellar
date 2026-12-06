@@ -39,7 +39,7 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 
 ## B. Le produit
 
-État au 6 décembre 2026 (phase 1 : fondations).
+État au 6 décembre 2026 (phase 4 : rareté et score).
 
 ### Cadre légal
 
@@ -62,19 +62,27 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 
 ### Jeu, banque de questions, rareté, social
 
-| Point                                                                              | État | Preuve                                                                                                  |
-| ---------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------- |
-| Manche jouable de bout en bout (3 × 7, 20 s, une partie classée par manche)        | ✅   | `game.integration.test.ts`, `e2e/play.spec.ts` (ordinateur, téléphone, axe, reprise après rechargement) |
-| Chrono mesuré par le serveur, marge réseau 600 ms, pause pendant la vérification   | ✅   | `round.test.ts`, `game.integration.test.ts` (horloge simulée : 17,5 s, 20,4 s accepté, 20,601 s refusé) |
-| Tolérance : fautes, accents, casse, pluriels, articles, nom de famille seul        | ✅   | `answers.test.ts` (propriétés fast-check contre une distance naïve)                                     |
-| Partie du jour identique pour tous, aucune question avant 365 jours, thèmes variés | ✅   | `schedule.test.ts` (420 jours simulés, 9 000 questions, 110 thèmes)                                     |
-| Minuit : délai de grâce de 3 min, puis questions restantes sans réponse            | ✅   | `game.integration.test.ts`                                                                              |
-| Aucune réponse envoyée au navigateur                                               | ✅   | `game.integration.test.ts`, `e2e/play.spec.ts` (aucun libellé de réponse dans la page ni dans l'API)    |
-| Banque de questions, admin, modération                                             | ❌   | phase 3                                                                                                 |
-| Rareté, recalcul nocturne, bonus, distance                                         | ❌   | phase 4                                                                                                 |
-| Classements, ligues, quêtes, collection                                            | ❌   | phase 5                                                                                                 |
-| Duels en temps réel                                                                | ❌   | phase 6                                                                                                 |
-| Archives, mode sans fin, PWA, portfolio                                            | ❌   | phase 7                                                                                                 |
+| Point                                                                                                      | État | Preuve                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------- |
+| Manche jouable de bout en bout (3 × 7, 20 s, une partie classée par manche)                                | ✅   | `game.integration.test.ts`, `e2e/play.spec.ts` (ordinateur, téléphone, axe, reprise après rechargement)           |
+| Chrono mesuré par le serveur, marge réseau 600 ms, pause pendant la vérification                           | ✅   | `round.test.ts`, `game.integration.test.ts` (horloge simulée : 17,5 s, 20,4 s accepté, 20,601 s refusé)           |
+| Tolérance : fautes, accents, casse, pluriels, articles, nom de famille seul                                | ✅   | `answers.test.ts` (propriétés fast-check contre une distance naïve)                                               |
+| Partie du jour identique pour tous, aucune question avant 365 jours, thèmes variés                         | ✅   | `schedule.test.ts` (420 jours simulés, 9 000 questions, 110 thèmes)                                               |
+| Minuit : délai de grâce de 3 min, puis questions restantes sans réponse                                    | ✅   | `game.integration.test.ts`                                                                                        |
+| Aucune réponse envoyée au navigateur                                                                       | ✅   | `game.integration.test.ts`, `e2e/play.spec.ts` (aucun libellé de réponse dans la page ni dans l'API)              |
+| Banque privée validée (schéma zod, ≥ 30 réponses, doublons, anecdote sans réponse rare), import idempotent | ✅   | `bank.test.ts`, `game.integration.test.ts` (import, retraits, fichiers refusés), CI de `stellar-questions`        |
+| Banque : 123 questions (lot 001, les 122 thèmes) sur ~10 000 visées                                        | ⏳   | `stellar-questions/lots/lot-001.json` ; le reste en phase 8                                                       |
+| Administration : lots validés d'un coup, question écartée, alerte sous 30 jours de stock                   | ✅   | `moderation.integration.test.ts`, `e2e/admin.spec.ts`                                                             |
+| Modération des réponses inconnues et « Je conteste » (10 par jour), crédit du jour et de la veille         | ✅   | `moderation.integration.test.ts`, `e2e/admin.spec.ts`                                                             |
+| Rareté : estimation de départ mêlée aux vraies réponses (30 joueurs fictifs), 6 niveaux + palier caché     | ✅   | `scoring.test.ts`, `scoring.integration.test.ts`                                                                  |
+| Bonus série, dernière seconde, sans-faute, chasseur de raretés (valeurs d'Abyssion)                        | ✅   | `scoring.test.ts`                                                                                                 |
+| Événements spatiaux (vrai/faux, QCM, 10 s serveur), bonus de distance, bonne réponse jamais envoyée        | ✅   | `scoring.integration.test.ts`, `game.integration.test.ts`, `e2e/play.spec.ts`                                     |
+| Distance : correspondance fixe, strictement croissante, zones jusqu'à Voyager 1 (25 milliards de km)       | ✅   | `scoring.test.ts` (12 000 scores, chaque zone, manche parfaite = Voyager 1)                                       |
+| Recalcul de la nuit déterministe et idempotent, manches abandonnées closes, rejoué après modération        | ✅   | `scoring.test.ts` (ordre indifférent), `scoring.integration.test.ts` (deux passages identiques, journée corrigée) |
+| `results.jsonl` : une ligne par profil et par jour, jamais pour un compte d'appareil, via la boîte d'envoi | ✅   | `scoring.integration.test.ts`, `results.integration.test.ts`                                                      |
+| Classements, ligues, quêtes, collection                                                                    | ❌   | phase 5                                                                                                           |
+| Duels en temps réel                                                                                        | ❌   | phase 6                                                                                                           |
+| Archives, mode sans fin, PWA, portfolio                                                                    | ❌   | phase 7                                                                                                           |
 
 ### Fiabilité et exploitation
 
@@ -115,6 +123,16 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 
 ## C. Limites connues (dites franchement)
 
+- **Palier caché « Signal Wow! »** : il faut une rareté estimée sous un millionième, sur une question jouée par au
+  moins 20 joueurs. En pratique, c'est une réponse juste que personne d'autre n'a donnée ce jour-là et que les
+  auteurs n'avaient pas prévue (ajoutée par la modération). Un vrai « 1 sur 1 million » mesuré exigerait un million
+  de joueurs sur la même question.
+- **Correction après coup** : la modération recorrige le classement de la veille, mais la ligne de `results.jsonl`
+  déjà envoyée pour ce jour n'est pas réécrite (le fichier n'est qu'ajouté, jamais modifié).
+- **Distances** : les distances des zones sont des moyennes arrondies depuis la Terre (les planètes s'éloignent et
+  se rapprochent au fil de l'année). Elles sont fixées une fois pour toutes, pour que les scores restent comparables.
+- **Événements** : le lot 001 n'a pas encore d'événements (vrai/faux, QCM) ; ils seront ajoutés aux questions par
+  lots. Sans événement sur la question, aucun ne survient.
 - **Pas encore en ligne.** Rien n'a encore été exécuté sur le VPS : certificat Let's Encrypt, nginx de glsc.fr et
   service de profils réel ne seront vérifiés qu'au premier déploiement.
 - **Protection de la branche `main`** : le forfait GitHub gratuit ne permet pas de protéger une branche d'un dépôt
