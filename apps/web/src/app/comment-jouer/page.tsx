@@ -31,6 +31,13 @@ export default function CommentJouer() {
         Les fautes de frappe, les accents, les majuscules, les pluriels et les articles sont
         tolérés. Pour une personne, le nom de famille seul suffit s’il n’y a pas d’ambiguïté.
       </p>
+      <h2>« Je conteste »</h2>
+      <p>
+        Ta réponse était juste mais n’a pas été reconnue ? Après la question, appuie sur « Je
+        conteste ». Un administrateur la relit. Si elle est acceptée, elle compte pour toi (pour les
+        manches du jour et de la veille) et pour tous les joueurs suivants. Dix contestations au
+        plus par jour.
+      </p>
       <h2>Plus c’est rare, plus tu vas loin</h2>
       <p>
         Une bonne réponse que tout le monde donne te fait à peine décoller. Une bonne réponse rare

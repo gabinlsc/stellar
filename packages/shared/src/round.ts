@@ -60,6 +60,9 @@ export function roundUnlocked(round: number, finished: ReadonlySet<number>): boo
 
 export const startRoundSchema = z.object({ round: z.number().int().min(1).max(ROUNDS_PER_DAY) });
 /** Un essai : texte libre, longueur bornée (au-delà, ce n'est pas une réponse). */
+export const contestSchema = z.object({
+  position: z.number().int().min(1).max(QUESTIONS_PER_ROUND),
+});
 export const attemptSchema = z.object({ text: z.string().max(MAX_ANSWER_LENGTH * 2) });
 
 /** Question telle que le joueur la voit : jamais une réponse. */
@@ -90,6 +93,13 @@ export interface QuestionOutcome {
   lastSecond: boolean;
   anecdote: string;
   source: { title: string; url: string };
+  /** Dernière réponse refusée du joueur sur cette question (son propre texte), si la question est restée sans réponse. */
+  refused: string | null;
+  /**
+   * « Je conteste » : `available` si une réponse a été refusée et rien n'est encore contesté ; puis l'état de la
+   * contestation. `none` : rien à contester.
+   */
+  contest: 'none' | 'available' | 'open' | 'accepted' | 'rejected';
 }
 
 /** Réponse à un essai : le verdict et l'état de la manche après coup. */
