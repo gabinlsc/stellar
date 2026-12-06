@@ -17,3 +17,8 @@ playwright-report/
 
 # Instantané Redis local
 dump.rdb
+
+# Banque de questions (dépôt privé, récupérée par deploy.sh) : jamais dans ce dépôt public.
+/bank/
+/bank.new/
+/bank.old/

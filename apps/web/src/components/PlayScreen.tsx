@@ -6,6 +6,7 @@ import {
   MIN_ATTEMPT_GAP_MS,
   QUESTION_MS,
   QUESTIONS_PER_ROUND,
+  THEMES,
 } from '@stellar/shared';
 import { Check, Flag, Lock, Play, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
 import Link from 'next/link';
@@ -26,8 +27,10 @@ import { toastError } from '@/lib/toast';
 import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
 
-/** Thème lisible à partir de son identifiant (« histoire-de-france » → « Histoire de france »). */
+/** Nom du thème (liste commune avec la banque) ; à défaut, l'identifiant rendu lisible. */
 const themeLabel = (id: string) => {
+  const known = THEMES[id];
+  if (known) return known;
   const s = id.replace(/-/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
