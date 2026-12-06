@@ -345,6 +345,40 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: '009_endless',
+    sql: `
+      -- Mode sans fin : questions déjà parues (archives), hors classement, trois vies.
+      CREATE TABLE endless_runs (
+        id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        state            text NOT NULL CHECK (state IN ('asking', 'between', 'over')),
+        position         integer NOT NULL DEFAULT 1,
+        question_id      text NOT NULL,
+        shown_at         timestamptz,
+        paused_ms        integer NOT NULL DEFAULT 0,
+        attempts         smallint NOT NULL DEFAULT 0,
+        last_attempt_at  timestamptz,
+        lives            smallint NOT NULL,
+        found            integer NOT NULL DEFAULT 0,
+        score            integer NOT NULL DEFAULT 0,
+        created_at       timestamptz NOT NULL DEFAULT now(),
+        finished_at      timestamptz
+      );
+      CREATE UNIQUE INDEX endless_one_active ON endless_runs (user_id) WHERE state <> 'over';
+      CREATE INDEX endless_user_idx ON endless_runs (user_id, score DESC);
+      CREATE TABLE endless_answers (
+        run_id       uuid NOT NULL REFERENCES endless_runs(id) ON DELETE CASCADE,
+        position     integer NOT NULL,
+        question_id  text NOT NULL,
+        answer_id    text,
+        tier         text,
+        points       integer NOT NULL DEFAULT 0,
+        outcome      text NOT NULL CHECK (outcome IN ('answered', 'passed', 'timeout', 'exhausted')),
+        PRIMARY KEY (run_id, position)
+      );
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;
