@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import { MAX_ANSWER_LENGTH } from './answers';
+
+/**
+ * Règles d'une manche : nombre de questions, chrono, enchaînement. Le serveur applique ces règles avec SON horloge ;
+ * le site ne fait qu'afficher le temps restant qu'il reçoit.
+ */
+
+export const ROUNDS_PER_DAY = 3;
+export const QUESTIONS_PER_ROUND = 7;
+/** Temps par question, partout (ordinateur et téléphone). */
+export const QUESTION_MS = 20_000;
+/**
+ * Marge réseau : une réponse partie juste avant la fin et arrivée un peu après est encore acceptée. Le temps compté
+ * pour le bonus « dernière seconde » reste celui de l'arrivée, plafonné à 20 s.
+ */
+export const LATENCY_GRACE_MS = 600;
+/** Une réponse validée dans les 3 dernières secondes donne le bonus « dernière seconde ». */
+export const LAST_SECOND_MS = 3_000;
+/** Essais par question : une réponse refusée ne coûte rien, mais on ne peut pas tout essayer. */
+export const MAX_ATTEMPTS = 6;
+/** Délai minimum entre deux essais sur la même question (anti-rafale). */
+export const MIN_ATTEMPT_GAP_MS = 400;
+/**
+ * Après minuit, une manche commencée la veille peut encore être terminée pendant ce délai ; ensuite, les questions
+ * restantes comptent comme sans réponse. Les archives et le recalcul de la nuit attendent la fin de ce délai.
+ */
+export const DAY_GRACE_MS = 3 * 60_000;
+
+/** Temps restant d'une question à l'instant `now` (ms, jamais négatif). Le chrono ne tourne pas pendant les pauses. */
+export function remainingMs(shownAt: number, pausedMs: number, now: number): number {
+  return Math.max(0, QUESTION_MS - (now - shownAt - pausedMs));
+}
+
+/**
+ * Temps de réponse retenu pour une réponse arrivée à `arrivedAt` : null si elle arrive trop tard (au-delà de la marge
+ * réseau), sinon le temps écoulé plafonné à 20 s.
+ */
+export function answerElapsedMs(
+  shownAt: number,
+  pausedMs: number,
+  arrivedAt: number,
+): number | null {
+  const elapsed = arrivedAt - shownAt - pausedMs;
+  if (elapsed > QUESTION_MS + LATENCY_GRACE_MS) return null;
+  return Math.min(Math.max(0, elapsed), QUESTION_MS);
+}
+
+/** Vrai si la réponse (temps écoulé) tombe dans les trois dernières secondes. */
+export const isLastSecond = (elapsedMs: number): boolean =>
+  elapsedMs >= QUESTION_MS - LAST_SECOND_MS;
+
+/** Manche suivante accessible : la 1re toujours, la n+1 une fois la n terminée. */
+export function roundUnlocked(round: number, finished: ReadonlySet<number>): boolean {
+  if (!Number.isInteger(round) || round < 1 || round > ROUNDS_PER_DAY) return false;
+  return round === 1 || finished.has(round - 1);
+}
+
+// ---------- Contrats de l'API de jeu ----------
+
+export const startRoundSchema = z.object({ round: z.number().int().min(1).max(ROUNDS_PER_DAY) });
+/** Un essai : texte libre, longueur bornée (au-delà, ce n'est pas une réponse). */
+export const attemptSchema = z.object({ text: z.string().max(MAX_ANSWER_LENGTH * 2) });
+
+/** Question telle que le joueur la voit : jamais une réponse. */
+export interface QuestionView {
+  position: number;
+  questionId: string;
+  prompt: string;
+  theme: string;
+  /** Temps restant selon le serveur, au moment de la réponse HTTP. */
+  remainingMs: number;
+}
+
+export type AttemptVerdict =
+  /** Bonne réponse : la question est terminée. */
+  | { verdict: 'accepted'; label: string; elapsedMs: number; lastSecond: boolean }
+  /** Pas dans la liste (ou ambiguë) : on peut réessayer tant qu'il reste du temps et des essais. */
+  | { verdict: 'refused'; attemptsLeft: number; remainingMs: number; ambiguous: boolean }
+  /** Trop tard ou plus d'essai : la question est terminée sans réponse. */
+  | { verdict: 'closed' };
+
+/** Bilan d'une question terminée, montré avec l'anecdote. */
+export interface QuestionOutcome {
+  position: number;
+  prompt: string;
+  /** Réponse retenue, ou null (pas de réponse, passée, temps écoulé). */
+  label: string | null;
+  elapsedMs: number | null;
+  lastSecond: boolean;
+  anecdote: string;
+  source: { title: string; url: string };
+}
+
+/** Réponse à un essai : le verdict et l'état de la manche après coup. */
+export interface AttemptResponse {
+  result: AttemptVerdict;
+  play: PlayView;
+}
+
+export interface PlayView {
+  playId: string;
+  day: string;
+  round: number;
+  /** Partie classée (la première de cette manche) ou hors classement (archives, mode sans fin). */
+  ranked: boolean;
+  /** Questions terminées, dans l'ordre. */
+  done: QuestionOutcome[];
+  /** Question en cours, ou null entre deux questions / à la fin. */
+  current: (QuestionView & { attemptsLeft: number }) | null;
+  finished: boolean;
+}
+
+export interface DayView {
+  day: string;
+  /** Faux si la banque ne permet pas de partie aujourd'hui (rien à jouer, l'accueil l'explique). */
+  ready: boolean;
+  rounds: {
+    round: number;
+    status: 'locked' | 'open' | 'playing' | 'finished';
+    playId: string | null;
+  }[];
+  /** Instant (ISO) de la prochaine partie (minuit, heure de Paris). */
+  nextDayAt: string;
+}

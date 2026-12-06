@@ -1,6 +1,7 @@
 'use client';
 
 import { Rocket as RocketIcon, UserRound } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { enterOnDevice } from '@/lib/api';
 import { toastError } from '@/lib/toast';
@@ -22,10 +23,13 @@ export function HomeHero() {
         </h2>
       </div>
       {user ? (
-        <p>
-          Ton carnet de bord est prêt. La première partie quotidienne décolle très bientôt : reviens
-          à minuit, heure de Paris.
-        </p>
+        <>
+          <p>Ton carnet de bord est prêt. La partie du jour t’attend.</p>
+          <Link className="btn btn-banana w-full" href="/jouer">
+            <RocketIcon className="h-5 w-5" strokeWidth={3} aria-hidden />
+            Jouer la partie du jour
+          </Link>
+        </>
       ) : (
         <>
           <p>

@@ -10,6 +10,9 @@ pg.types.setTypeParser(pg.types.builtins.INT8, (v: string): number => {
   return n;
 });
 
+/** date -> « AAAA-MM-JJ » tel quel : un jour du calendrier de Paris, jamais converti par le fuseau du serveur. */
+pg.types.setTypeParser(pg.types.builtins.DATE, (v: string): string => v);
+
 export type Db = Pick<pg.Pool, 'query' | 'connect'>;
 
 export function createPool(connectionString: string): pg.Pool {

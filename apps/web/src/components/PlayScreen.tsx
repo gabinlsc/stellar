@@ -1,0 +1,439 @@
+'use client';
+
+import type { DayView, PlayView, QuestionOutcome } from '@stellar/shared';
+import {
+  MAX_ANSWER_LENGTH,
+  MIN_ATTEMPT_GAP_MS,
+  QUESTION_MS,
+  QUESTIONS_PER_ROUND,
+} from '@stellar/shared';
+import { Check, Lock, Play, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ApiError,
+  enterOnDevice,
+  fetchDay,
+  fetchPlay,
+  nextQuestion,
+  passQuestion,
+  sendAnswer,
+  startRound,
+} from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
+import { toastError } from '@/lib/toast';
+import { Rocket } from './Rocket';
+import { useStellar } from './StellarProvider';
+
+/** Thème lisible à partir de son identifiant (« histoire-de-france » → « Histoire de france »). */
+const themeLabel = (id: string) => {
+  const s = id.replace(/-/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** Écran de jeu : choix de la manche, questions chronométrées par le serveur, bilan. */
+export function PlayScreen() {
+  const { me, setMe } = useStellar();
+  const [day, setDay] = useState<DayView | null>(null);
+  const [play, setPlay] = useState<PlayView | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadDay = useCallback(() => {
+    fetchDay().then(setDay).catch(toastError);
+  }, []);
+  useEffect(loadDay, [loadDay, me?.user?.id]);
+
+  const begin = (round: number) => {
+    setBusy(true);
+    startRound(round)
+      .then(setPlay)
+      .catch((err: unknown) => {
+        toastError(err);
+        loadDay();
+      })
+      .finally(() => setBusy(false));
+  };
+
+  if (!me || !day) return <div className="card h-64 animate-pulse" aria-busy="true" />;
+
+  if (play) {
+    return (
+      <RoundScreen
+        play={play}
+        setPlay={setPlay}
+        onExit={() => {
+          setPlay(null);
+          loadDay();
+        }}
+      />
+    );
+  }
+
+  if (!me.user) {
+    return (
+      <section className="card flex flex-col gap-4 p-5" aria-labelledby="board">
+        <h2 id="board" className="text-2xl">
+          Embarque pour jouer
+        </h2>
+        <p>Pas besoin de compte : ta partie reste sur cet appareil.</p>
+        <button
+          className="btn btn-banana"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            enterOnDevice()
+              .then(setMe)
+              .catch(toastError)
+              .finally(() => setBusy(false));
+          }}
+        >
+          Embarquer sans compte
+        </button>
+        {me.glsc && (
+          <a className="btn" href={me.glsc.profileUrl}>
+            Me connecter avec mon profil glsc.fr
+          </a>
+        )}
+      </section>
+    );
+  }
+
+  if (!day.ready) {
+    return (
+      <section className="card flex flex-col gap-3 p-5" role="status">
+        <h2 className="text-2xl">Pas de décollage aujourd’hui</h2>
+        <p>
+          Les questions du jour ne sont pas encore prêtes. Reviens un peu plus tard : la partie est
+          la même pour tout le monde dès qu’elle est en ligne.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="rounds">
+      <h2 id="rounds" className="text-3xl">
+        Partie du {formatDay(day.day)}
+      </h2>
+      <p>Trois manches de sept questions. Seule ta meilleure manche compte.</p>
+      <ol className="grid gap-4 sm:grid-cols-3">
+        {day.rounds.map((r) => (
+          <li key={r.round} className="card flex flex-col gap-3 p-4">
+            <h3 className="text-xl">Manche {r.round}</h3>
+            {r.status === 'finished' && (
+              <p className="flex items-center gap-2 font-bold">
+                <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> Terminée
+              </p>
+            )}
+            {r.status === 'locked' && (
+              <p className="flex items-center gap-2">
+                <Lock className="h-5 w-5" strokeWidth={3} aria-hidden /> Termine la manche{' '}
+                {r.round - 1} pour l’ouvrir
+              </p>
+            )}
+            {(r.status === 'open' || r.status === 'playing') && (
+              <button className="btn btn-banana" disabled={busy} onClick={() => begin(r.round)}>
+                {r.status === 'open' ? (
+                  <Play className="h-5 w-5" strokeWidth={3} aria-hidden />
+                ) : (
+                  <RotateCcw className="h-5 w-5" strokeWidth={3} aria-hidden />
+                )}
+                {r.status === 'open' ? 'Décoller' : 'Reprendre'}
+                <span className="sr-only"> la manche {r.round}</span>
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm">
+        Prochaine partie : {formatDateTime(day.nextDayAt)} (minuit, heure de Paris).
+      </p>
+    </section>
+  );
+}
+
+const formatDay = (day: string) =>
+  new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T12:00:00Z`));
+
+/** Compte à rebours affiché à partir du temps restant donné par le serveur (le serveur seul tranche). */
+function useCountdown(remainingMs: number | null, key: string) {
+  const [left, setLeft] = useState(remainingMs ?? 0);
+  useEffect(() => {
+    if (remainingMs === null) return;
+    const start = performance.now();
+    setLeft(remainingMs);
+    const t = setInterval(
+      () => setLeft(Math.max(0, remainingMs - (performance.now() - start))),
+      100,
+    );
+    return () => clearInterval(t);
+  }, [remainingMs, key]);
+  return left;
+}
+
+function RoundScreen({
+  play,
+  setPlay,
+  onExit,
+}: {
+  play: PlayView;
+  setPlay: (p: PlayView) => void;
+  onExit: () => void;
+}) {
+  const [text, setText] = useState('');
+  const [feedback, setFeedback] = useState<{ tone: 'bad' | 'info'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const lastSent = useRef(0);
+  const q = play.current;
+  // La clé change à chaque nouvel essai refusé : le compte à rebours repart du temps donné par le serveur.
+  const [sync, setSync] = useState<{ ms: number; key: string } | null>(() =>
+    q ? { ms: q.remainingMs, key: `${play.playId}:${q.position}` } : null,
+  );
+  useEffect(() => {
+    setSync(q ? { ms: q.remainingMs, key: `${play.playId}:${q.position}` } : null);
+    setFeedback(null);
+    setText('');
+    if (q) input.current?.focus();
+  }, [play.playId, q?.position]);
+  const left = useCountdown(sync?.ms ?? null, sync?.key ?? '');
+
+  // Temps écoulé côté affichage : on redemande l'état au serveur (marge réseau comprise) qui clôt la question.
+  useEffect(() => {
+    if (!q || left > 0) return;
+    const t = setTimeout(() => {
+      fetchPlay(play.playId).then(setPlay).catch(toastError);
+    }, 800);
+    return () => clearTimeout(t);
+  }, [left, q, play.playId, setPlay]);
+
+  const act = (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    fn()
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.code === 'too_fast') return;
+        toastError(err);
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const submit = () =>
+    act(async () => {
+      if (!text.trim()) return;
+      // Le serveur refuse deux essais à moins de MIN_ATTEMPT_GAP_MS : on attend plutôt que de perdre la réponse.
+      const wait = lastSent.current + MIN_ATTEMPT_GAP_MS + 50 - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      lastSent.current = Date.now();
+      const r = await sendAnswer(play.playId, text);
+      if (r.result.verdict === 'refused') {
+        setFeedback({
+          tone: r.result.ambiguous ? 'info' : 'bad',
+          text: r.result.ambiguous
+            ? 'Plusieurs réponses possibles : précise un peu.'
+            : `Pas dans notre liste. Essaie encore (${r.result.attemptsLeft} essai${r.result.attemptsLeft > 1 ? 's' : ''}).`,
+        });
+        setSync({ ms: r.result.remainingMs, key: `${Date.now()}` });
+        setText('');
+        input.current?.focus();
+      }
+      setPlay(r.play);
+    });
+
+  const last = play.done[play.done.length - 1];
+
+  if (play.finished) return <Recap play={play} onExit={onExit} />;
+
+  if (!q && last) {
+    return (
+      <section className="flex flex-col gap-4" aria-labelledby="outcome">
+        <Progress play={play} />
+        <Outcome outcome={last} headingId="outcome" />
+        <button
+          className="btn btn-banana self-start"
+          autoFocus
+          disabled={busy}
+          onClick={() => act(async () => setPlay(await nextQuestion(play.playId)))}
+        >
+          Question suivante
+        </button>
+      </section>
+    );
+  }
+
+  if (!q) return null;
+  const pct = Math.round((left / QUESTION_MS) * 100);
+  const seconds = Math.ceil(left / 1000);
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="prompt">
+      <Progress play={play} />
+      <div className="card flex flex-col gap-4 p-5">
+        <p className="w-fit rounded-full border-3 border-ink bg-lilac px-3 py-0.5 text-sm font-bold">
+          {themeLabel(q.theme)}
+        </p>
+        <h2 id="prompt" className="text-2xl sm:text-3xl">
+          {q.prompt}
+        </h2>
+        <div className="flex items-center gap-3">
+          <Timer className="h-5 w-5 shrink-0" strokeWidth={3} aria-hidden />
+          <div
+            className="h-4 flex-1 overflow-hidden rounded-full border-3 border-ink bg-white"
+            role="progressbar"
+            aria-label="Temps restant"
+            aria-valuemin={0}
+            aria-valuemax={20}
+            aria-valuenow={seconds}
+            aria-valuetext={`${seconds} secondes`}
+          >
+            <div
+              className={`h-full ${seconds <= 3 ? 'bg-coral' : 'bg-mint'}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <span className="w-10 text-right font-display text-xl font-bold tabular-nums" aria-hidden>
+            {seconds}
+          </span>
+        </div>
+        <form
+          className="flex flex-col gap-3 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <label htmlFor="answer" className="sr-only">
+            Ta réponse
+          </label>
+          <input
+            id="answer"
+            ref={input}
+            className="min-h-11 flex-1 rounded-xl border-3 border-ink bg-white px-3 text-lg"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={MAX_ANSWER_LENGTH}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
+            placeholder="Ta réponse…"
+          />
+          <button className="btn btn-banana" type="submit" disabled={busy || left <= 0}>
+            <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> Valider
+          </button>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            onClick={() => act(async () => setPlay(await passQuestion(play.playId)))}
+          >
+            <SkipForward className="h-5 w-5" strokeWidth={3} aria-hidden /> Passer
+          </button>
+        </form>
+        <p
+          aria-live="polite"
+          className={`min-h-6 font-bold ${feedback?.tone === 'bad' ? 'text-red-800' : ''}`}
+        >
+          {feedback?.text}
+        </p>
+        <p className="text-sm">
+          Une réponse fausse ne coûte rien. Plus ta réponse est rare, plus tu iras loin.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Progress({ play }: { play: PlayView }) {
+  const n = play.current?.position ?? play.done.length;
+  return (
+    <p className="font-display text-lg font-bold">
+      Manche {play.round} · Question {n} sur {QUESTIONS_PER_ROUND}
+    </p>
+  );
+}
+
+function Outcome({ outcome, headingId }: { outcome: QuestionOutcome; headingId?: string }) {
+  return (
+    <div className="card flex flex-col gap-3 p-5" role="status">
+      <p className="text-sm font-bold">{outcome.prompt}</p>
+      <h2 id={headingId} className="flex items-center gap-2 text-2xl">
+        {outcome.label ? (
+          <>
+            <Check className="h-6 w-6" strokeWidth={3} aria-hidden /> {outcome.label}
+            {outcome.lastSecond && (
+              <span className="rounded-full border-3 border-ink bg-banana px-2 text-sm">
+                Dernière seconde !
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <X className="h-6 w-6" strokeWidth={3} aria-hidden /> Pas de réponse
+          </>
+        )}
+      </h2>
+      <p>
+        <span className="font-bold">Le savais-tu ? </span>
+        {outcome.anecdote}
+      </p>
+      <p className="text-sm">
+        Source :{' '}
+        <a
+          className="underline"
+          href={outcome.source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {outcome.source.title}
+        </a>
+      </p>
+    </div>
+  );
+}
+
+function Recap({ play, onExit }: { play: PlayView; onExit: () => void }) {
+  const found = play.done.filter((d) => d.label).length;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const last = play.done[play.done.length - 1];
+  return (
+    <section className="flex flex-col gap-4" aria-labelledby="recap">
+      {last && <Outcome outcome={last} />}
+      <div className="card flex flex-col gap-3 p-5">
+        <div className="flex items-center gap-3">
+          <Rocket className="h-12 w-12" />
+          <h2 id="recap" ref={heading} tabIndex={-1} className="text-2xl">
+            Manche {play.round} terminée : {found} réponse{found > 1 ? 's' : ''} sur{' '}
+            {QUESTIONS_PER_ROUND}
+          </h2>
+        </div>
+        <ol className="flex flex-col gap-1">
+          {play.done.map((d) => (
+            <li key={d.position} className="flex gap-2">
+              <span className="font-bold tabular-nums">{d.position}.</span>
+              <span className="flex-1">{d.prompt}</span>
+              <span className="font-bold">{d.label ?? '—'}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="text-sm">
+          La distance parcourue et la rareté de tes réponses arrivent très bientôt.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button className="btn btn-banana" onClick={onExit}>
+            Retour aux manches
+          </button>
+          <Link className="btn" href="/">
+            Accueil
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

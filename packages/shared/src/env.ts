@@ -57,6 +57,19 @@ export const serverEnvSchema = z.object({
   /** Comptes d'appareil créés par heure et par adresse IP (anti-abus : chaque compte pèse dans la rareté). */
   GUEST_SIGNUPS_PER_HOUR: z.coerce.number().int().min(1).max(100_000).default(20),
   /**
+   * Dossier de la banque de questions (fichiers lot-NNN.json du dépôt privé stellar-questions), importé au démarrage.
+   * Absent : aucune question, aucune partie (l'accueil le dit).
+   */
+  BANK_DIR: optionalString,
+  /**
+   * Tests et développement seulement : valide d'office les lots dont TOUTES les questions commencent par « [Test] »
+   * (banque d'essai générée). Une vraie question n'est jamais validée ainsi : elle passe toujours par l'admin.
+   */
+  BANK_AUTO_APPROVE_TEST: z
+    .enum(['0', '1', ''])
+    .optional()
+    .transform((v) => v === '1'),
+  /**
    * Profils glsc.fr administrateurs (identifiants à 16 caractères hexadécimaux, séparés par des virgules) : validation
    * de la banque de questions et modération des réponses. Vide : aucun administrateur.
    */

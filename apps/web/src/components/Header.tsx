@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, CircleUserRound, UserRound } from 'lucide-react';
+import { BookOpen, CircleUserRound, Play, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { openPanel } from '@/lib/panels';
@@ -53,6 +53,7 @@ export function Header() {
         )}
       </header>
       <nav aria-label="Principale" className="mx-auto flex w-full max-w-5xl flex-wrap gap-2 px-4">
+        {nav('/jouer', 'Jouer', Play)}
         {nav('/comment-jouer', 'Comment jouer', BookOpen)}
       </nav>
     </>

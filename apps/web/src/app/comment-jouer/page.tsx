@@ -12,13 +12,20 @@ export default function CommentJouer() {
       <p>
         Chaque jour à minuit, heure de Paris, une nouvelle partie décolle : la même pour tout le
         monde. Elle compte trois manches de sept questions, chacune avec ses propres questions.
-        Seule ta meilleure manche compte pour le classement du jour.
+        Elles s’ouvrent l’une après l’autre et chacune ne se joue qu’une fois. Seule ta meilleure
+        manche compte pour le classement du jour. Une manche commencée juste avant minuit peut se
+        finir pendant trois minutes ; ensuite, les questions restantes comptent comme sans réponse.
       </p>
       <h2>Une question, 20 secondes</h2>
       <p>
         Chaque question est du type « Cite un… ». Tu as 20 secondes, sur ordinateur comme sur
         téléphone, mesurées par le serveur. Le chrono se met en pause pendant que ta réponse est
         vérifiée. Une question sans réponse vaut zéro ; une réponse fausse ne te fait rien perdre.
+      </p>
+      <p>
+        Si ta réponse n’est pas dans notre liste, tu peux réessayer tant qu’il reste du temps, six
+        fois au plus par question. Tu peux aussi passer la question. Entre deux questions, le chrono
+        est arrêté : prends le temps de lire l’anecdote.
       </p>
       <p>
         Les fautes de frappe, les accents, les majuscules, les pluriels et les articles sont

@@ -1,0 +1,474 @@
+import type pg from 'pg';
+import {
+  DAY_GRACE_MS,
+  MAX_ATTEMPTS,
+  MIN_ATTEMPT_GAP_MS,
+  NORMALIZE_VERSION,
+  QUESTIONS_PER_ROUND,
+  ROUNDS_PER_DAY,
+  addDays,
+  answerElapsedMs,
+  buildMatcher,
+  isLastSecond,
+  nextParisMidnight,
+  normalizeAnswer,
+  parisDay,
+  parisMidnight,
+  remainingMs,
+  roundUnlocked,
+  type AttemptResponse,
+  type AttemptVerdict,
+  type DayView,
+  type Matcher,
+  type PlayView,
+  type QuestionOutcome,
+} from '@stellar/shared';
+import type { Db } from '../db/pool';
+import { AppError } from '../http-error';
+import { inTx } from '../users/service';
+import type { DailyService } from './daily';
+
+type Outcome = 'answered' | 'passed' | 'timeout' | 'exhausted' | 'expired';
+
+interface PlayRow {
+  id: string;
+  user_id: string;
+  day: string;
+  round: number;
+  ranked: boolean;
+  state: 'asking' | 'between' | 'finished';
+  position: number;
+  shown_at: Date | null;
+  paused_ms: number;
+  attempts: number;
+  last_attempt_at: Date | null;
+}
+
+interface CachedQuestion {
+  hash: string;
+  matcher: Matcher;
+  labels: Map<string, string>;
+}
+
+const notFound = () => new AppError(404, 'manche introuvable', 'not_found');
+
+/** Fin de la journée de jeu `day` : minuit suivant (heure de Paris) + délai de grâce. */
+export const dayDeadline = (day: string): number => parisMidnight(addDays(day, 1)) + DAY_GRACE_MS;
+
+/**
+ * Déroulé d'une manche. Toutes les règles de temps sont appliquées ici, avec l'horloge du serveur (`now`, injectable
+ * pour les tests) : le site n'envoie que du texte et affiche le temps restant qu'on lui renvoie. Le joueur ne reçoit
+ * jamais la liste des réponses : seulement l'énoncé, puis la réponse qu'il a donnée si elle est acceptée.
+ */
+export class PlayService {
+  private readonly matchers = new Map<string, CachedQuestion>();
+
+  constructor(
+    private readonly db: Db,
+    private readonly daily: DailyService,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  /** Journée en cours, vue par le joueur (ou par un visiteur sans compte). */
+  async dayView(userId: string | null): Promise<DayView> {
+    const at = this.now();
+    const day = parisDay(at);
+    const ready = (await this.daily.rounds(day)) !== null;
+    const plays = userId
+      ? (
+          await this.db.query<{ id: string; round: number; state: string }>(
+            'SELECT id, round, state FROM plays WHERE user_id = $1 AND day = $2 AND ranked',
+            [userId, day],
+          )
+        ).rows
+      : [];
+    const finished = new Set(plays.filter((p) => p.state === 'finished').map((p) => p.round));
+    return {
+      day,
+      ready,
+      rounds: Array.from({ length: ROUNDS_PER_DAY }, (_, i) => {
+        const round = i + 1;
+        const p = plays.find((x) => x.round === round);
+        const status = p
+          ? p.state === 'finished'
+            ? 'finished'
+            : 'playing'
+          : ready && roundUnlocked(round, finished)
+            ? 'open'
+            : 'locked';
+        return { round, status, playId: p?.id ?? null };
+      }),
+      nextDayAt: new Date(nextParisMidnight(at)).toISOString(),
+    };
+  }
+
+  /** Commence (ou reprend) la manche classée `round` du jour. */
+  async start(userId: string, round: number): Promise<{ play: PlayView; created: boolean }> {
+    const at = this.now();
+    const day = parisDay(at);
+    if (!(await this.daily.rounds(day))) {
+      throw new AppError(
+        503,
+        'pas de partie aujourd’hui : la banque de questions est vide',
+        'no_game',
+      );
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const existing = await this.db.query<{ id: string; state: string }>(
+        'SELECT id, state FROM plays WHERE user_id = $1 AND day = $2 AND round = $3 AND ranked',
+        [userId, day, round],
+      );
+      if (existing.rows[0]) {
+        if (existing.rows[0].state === 'finished') {
+          throw new AppError(
+            409,
+            'manche déjà jouée aujourd’hui : rendez-vous demain',
+            'already_played',
+          );
+        }
+        return { play: await this.view(userId, existing.rows[0].id), created: false };
+      }
+      const { rows } = await this.db.query<{ round: number }>(
+        `SELECT round FROM plays WHERE user_id = $1 AND day = $2 AND ranked AND state = 'finished'`,
+        [userId, day],
+      );
+      if (!roundUnlocked(round, new Set(rows.map((r) => r.round)))) {
+        throw new AppError(409, 'termine d’abord la manche précédente', 'round_locked');
+      }
+      try {
+        const ins = await this.db.query<{ id: string }>(
+          `INSERT INTO plays (user_id, day, round, ranked, state, position, shown_at)
+           VALUES ($1, $2, $3, true, 'asking', 1, $4) RETURNING id`,
+          [userId, day, round, new Date(at)],
+        );
+        return { play: await this.view(userId, ins.rows[0]!.id), created: true };
+      } catch (err) {
+        // Deux onglets en même temps : l'autre a créé la manche, on la reprend.
+        if ((err as { code?: string }).code !== '23505') throw err;
+      }
+    }
+    /* c8 ignore next */
+    throw new AppError(409, 'manche en cours de création, réessaie', 'conflict');
+  }
+
+  async view(userId: string, playId: string): Promise<PlayView> {
+    return this.withPlay(userId, playId, (tx, play) => this.render(tx, play));
+  }
+
+  async answer(userId: string, playId: string, text: string): Promise<AttemptResponse> {
+    return this.withPlay(userId, playId, async (tx, play, at) => {
+      if (play.state !== 'asking')
+        return { result: { verdict: 'closed' }, play: await this.render(tx, play) };
+      if (play.last_attempt_at && at - play.last_attempt_at.getTime() < MIN_ATTEMPT_GAP_MS) {
+        throw new AppError(429, 'doucement : une réponse à la fois', 'too_fast');
+      }
+      const normalized = normalizeAnswer(text);
+      const elapsed = answerElapsedMs(play.shown_at!.getTime(), play.paused_ms, at)!;
+      if (!normalized) {
+        // Rien de lisible : pas un essai.
+        return {
+          result: {
+            verdict: 'refused',
+            attemptsLeft: MAX_ATTEMPTS - play.attempts,
+            remainingMs: remainingMs(play.shown_at!.getTime(), play.paused_ms, at),
+            ambiguous: false,
+          },
+          play: await this.render(tx, play),
+        };
+      }
+      const questionId = await this.questionAt(tx, play, play.position);
+      const q = await this.question(tx, questionId);
+      const m = q.matcher.match(text);
+      const answerId = m.status === 'match' ? m.answerId : null;
+      await tx.query(
+        `INSERT INTO attempts (play_id, position, question_id, raw, normalized, normalize_version, answer_id, verdict,
+                               elapsed_ms, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          play.id,
+          play.position,
+          questionId,
+          text.slice(0, 200),
+          normalized,
+          NORMALIZE_VERSION,
+          answerId,
+          m.status === 'match' ? 'accepted' : m.status === 'ambiguous' ? 'ambiguous' : 'refused',
+          elapsed,
+          new Date(at),
+        ],
+      );
+      let result: AttemptVerdict;
+      if (answerId) {
+        const lastSecond = isLastSecond(elapsed);
+        await this.close(tx, play, questionId, 'answered', { answerId, elapsed, lastSecond });
+        result = {
+          verdict: 'accepted',
+          label: q.labels.get(answerId)!,
+          elapsedMs: elapsed,
+          lastSecond,
+        };
+      } else if (play.attempts + 1 >= MAX_ATTEMPTS) {
+        await this.close(tx, play, questionId, 'exhausted');
+        result = { verdict: 'closed' };
+      } else {
+        // Le temps de vérification ne compte pas : le chrono est rendu au joueur tel qu'il était à l'arrivée.
+        const pause = Math.max(0, this.now() - at);
+        await tx.query(
+          `UPDATE plays SET attempts = attempts + 1, last_attempt_at = $2, paused_ms = paused_ms + $3 WHERE id = $1`,
+          [play.id, new Date(at), pause],
+        );
+        play.attempts++;
+        play.paused_ms += pause;
+        play.last_attempt_at = new Date(at);
+        result = {
+          verdict: 'refused',
+          attemptsLeft: MAX_ATTEMPTS - play.attempts,
+          remainingMs: remainingMs(play.shown_at!.getTime(), play.paused_ms, at),
+          ambiguous: m.status === 'ambiguous',
+        };
+      }
+      return { result, play: await this.render(tx, play) };
+    });
+  }
+
+  /** Passer la question en cours (aucune réponse : 0, sans pénalité). */
+  async pass(userId: string, playId: string): Promise<PlayView> {
+    return this.withPlay(userId, playId, async (tx, play) => {
+      if (play.state === 'asking') {
+        await this.close(tx, play, await this.questionAt(tx, play, play.position), 'passed');
+      }
+      return this.render(tx, play);
+    });
+  }
+
+  /** Affiche la question suivante : son chrono part maintenant. */
+  async next(userId: string, playId: string): Promise<PlayView> {
+    return this.withPlay(userId, playId, async (tx, play, at) => {
+      if (play.state === 'between') {
+        play.position++;
+        play.state = 'asking';
+        play.shown_at = new Date(at);
+        play.paused_ms = 0;
+        play.attempts = 0;
+        play.last_attempt_at = null;
+        await tx.query(
+          `UPDATE plays SET position = $2, state = 'asking', shown_at = $3, paused_ms = 0, attempts = 0,
+                            last_attempt_at = NULL
+           WHERE id = $1`,
+          [play.id, play.position, play.shown_at],
+        );
+      }
+      return this.render(tx, play);
+    });
+  }
+
+  // ---------- interne ----------
+
+  /** Charge la manche verrouillée, applique les délais écoulés (temps, fin de journée), puis exécute `fn`. */
+  private async withPlay<T>(
+    userId: string,
+    playId: string,
+    fn: (tx: pg.PoolClient, play: PlayRow, at: number) => Promise<T>,
+  ): Promise<T> {
+    if (!/^[0-9a-f-]{36}$/.test(playId)) throw notFound();
+    return inTx(this.db, async (tx) => {
+      const { rows } = await tx.query<PlayRow>('SELECT * FROM plays WHERE id = $1 FOR UPDATE', [
+        playId,
+      ]);
+      const play = rows[0];
+      if (!play || play.user_id !== userId) throw notFound();
+      const at = this.now();
+      await this.settle(tx, play, at);
+      return fn(tx, play, at);
+    });
+  }
+
+  private async settle(tx: pg.PoolClient, play: PlayRow, at: number): Promise<void> {
+    if (play.state === 'finished') return;
+    if (
+      play.state === 'asking' &&
+      answerElapsedMs(play.shown_at!.getTime(), play.paused_ms, at) === null
+    ) {
+      await this.close(tx, play, await this.questionAt(tx, play, play.position), 'timeout');
+    }
+    // (close() a pu terminer la manche : relire l'état.)
+    if ((play.state as PlayRow['state']) !== 'finished' && at > dayDeadline(play.day)) {
+      // Journée terminée : les questions restantes comptent comme sans réponse.
+      const { rows } = await tx.query<{ position: number; question_id: string }>(
+        `SELECT d.position, d.question_id FROM daily_rounds d
+         WHERE d.day = $1 AND d.round = $2
+           AND NOT EXISTS (SELECT 1 FROM play_answers a WHERE a.play_id = $3 AND a.position = d.position)
+         ORDER BY d.position`,
+        [play.day, play.round, play.id],
+      );
+      for (const r of rows) {
+        await tx.query(
+          `INSERT INTO play_answers (play_id, position, question_id, outcome) VALUES ($1, $2, $3, 'expired')`,
+          [play.id, r.position, r.question_id],
+        );
+      }
+      await this.finish(tx, play, at);
+    }
+  }
+
+  private async close(
+    tx: pg.PoolClient,
+    play: PlayRow,
+    questionId: string,
+    outcome: Outcome,
+    answer: { answerId: string; elapsed: number; lastSecond: boolean } | null = null,
+  ): Promise<void> {
+    await tx.query(
+      `INSERT INTO play_answers (play_id, position, question_id, answer_id, elapsed_ms, last_second, outcome)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        play.id,
+        play.position,
+        questionId,
+        answer?.answerId ?? null,
+        answer?.elapsed ?? null,
+        !!answer?.lastSecond,
+        outcome,
+      ],
+    );
+    if (play.position >= QUESTIONS_PER_ROUND) {
+      await this.finish(tx, play, this.now());
+    } else {
+      play.state = 'between';
+      await tx.query(`UPDATE plays SET state = 'between' WHERE id = $1`, [play.id]);
+    }
+  }
+
+  private async finish(tx: pg.PoolClient, play: PlayRow, at: number): Promise<void> {
+    play.state = 'finished';
+    await tx.query(`UPDATE plays SET state = 'finished', finished_at = $2 WHERE id = $1`, [
+      play.id,
+      new Date(at),
+    ]);
+  }
+
+  private async questionAt(tx: pg.PoolClient, play: PlayRow, position: number): Promise<string> {
+    const { rows } = await tx.query<{ question_id: string }>(
+      'SELECT question_id FROM daily_rounds WHERE day = $1 AND round = $2 AND position = $3',
+      [play.day, play.round, position],
+    );
+    return rows[0]!.question_id;
+  }
+
+  /** Réponses acceptées d'une question, en cache tant que la question ne change pas. Ne quitte jamais le serveur. */
+  private async question(tx: pg.PoolClient, id: string): Promise<CachedQuestion> {
+    const { rows } = await tx.query<{ content_hash: string }>(
+      'SELECT content_hash FROM questions WHERE id = $1',
+      [id],
+    );
+    const hash = rows[0]!.content_hash;
+    const hit = this.matchers.get(id);
+    if (hit?.hash === hash) return hit;
+    const answers = (
+      await tx.query<{ id: string; label: string; variants: string[]; person: boolean }>(
+        'SELECT id, label, variants, person FROM question_answers WHERE question_id = $1 AND NOT retired',
+        [id],
+      )
+    ).rows;
+    const entry = {
+      hash,
+      matcher: buildMatcher(answers),
+      labels: new Map(answers.map((a) => [a.id, a.label])),
+    };
+    if (this.matchers.size > 2_000) this.matchers.clear();
+    this.matchers.set(id, entry);
+    return entry;
+  }
+
+  private async render(tx: pg.PoolClient, play: PlayRow): Promise<PlayView> {
+    const done = await tx.query<{
+      position: number;
+      prompt: string;
+      label: string | null;
+      elapsed_ms: number | null;
+      last_second: boolean;
+      anecdote: string;
+      source_title: string;
+      source_url: string;
+    }>(
+      `SELECT a.position, q.prompt, qa.label, a.elapsed_ms, a.last_second, q.anecdote, q.source_title, q.source_url
+       FROM play_answers a
+       JOIN questions q ON q.id = a.question_id
+       LEFT JOIN question_answers qa ON qa.question_id = a.question_id AND qa.id = a.answer_id
+       WHERE a.play_id = $1 ORDER BY a.position`,
+      [play.id],
+    );
+    let current: PlayView['current'] = null;
+    if (play.state === 'asking') {
+      const id = await this.questionAt(tx, play, play.position);
+      const { rows } = await tx.query<{ prompt: string; theme: string }>(
+        'SELECT prompt, theme FROM questions WHERE id = $1',
+        [id],
+      );
+      current = {
+        position: play.position,
+        questionId: id,
+        prompt: rows[0]!.prompt,
+        theme: rows[0]!.theme,
+        remainingMs: remainingMs(play.shown_at!.getTime(), play.paused_ms, this.now()),
+        attemptsLeft: MAX_ATTEMPTS - play.attempts,
+      };
+    }
+    return {
+      playId: play.id,
+      day: play.day,
+      round: play.round,
+      ranked: play.ranked,
+      done: done.rows.map((r): QuestionOutcome => ({
+        position: r.position,
+        prompt: r.prompt,
+        label: r.label,
+        elapsedMs: r.elapsed_ms,
+        lastSecond: r.last_second,
+        anecdote: r.anecdote,
+        source: { title: r.source_title, url: r.source_url },
+      })),
+      current,
+      finished: play.state === 'finished',
+    };
+  }
+
+  // ---------- comptes et RGPD ----------
+
+  /** Fusion d'un compte d'appareil dans un profil : ses manches suivent ; en double, celle du profil reste classée. */
+  async merge(tx: pg.PoolClient, from: string, into: string): Promise<void> {
+    await tx.query(
+      `UPDATE plays f SET ranked = false
+       WHERE f.user_id = $1 AND f.ranked AND EXISTS (
+         SELECT 1 FROM plays t WHERE t.user_id = $2 AND t.ranked AND t.day = f.day AND t.round = f.round)`,
+      [from, into],
+    );
+    await tx.query('UPDATE plays SET user_id = $2 WHERE user_id = $1', [from, into]);
+  }
+
+  async export(db: Db, userId: string): Promise<Record<string, unknown>> {
+    const plays = await db.query(
+      `SELECT p.day, p.round, p.ranked, p.state, p.started_at, p.finished_at,
+              coalesce((SELECT json_agg(json_build_object('position', a.position, 'question', a.question_id,
+                        'answer', a.answer_id, 'elapsedMs', a.elapsed_ms, 'outcome', a.outcome) ORDER BY a.position)
+                        FROM play_answers a WHERE a.play_id = p.id), '[]') AS answers,
+              coalesce((SELECT json_agg(json_build_object('position', t.position, 'text', t.raw,
+                        'verdict', t.verdict, 'at', t.created_at) ORDER BY t.id)
+                        FROM attempts t WHERE t.play_id = p.id), '[]') AS attempts
+       FROM plays p WHERE p.user_id = $1 ORDER BY p.day, p.round, p.started_at`,
+      [userId],
+    );
+    return { plays: plays.rows };
+  }
+}
+
+/** Les textes saisis (essais) ne sont gardés que le temps de la modération et des statistiques. */
+export const ATTEMPT_RETENTION_DAYS = 120;
+
+export async function purgeAttempts(db: Db): Promise<number> {
+  const { rowCount } = await db.query(
+    `DELETE FROM attempts WHERE created_at < now() - make_interval(days => $1)`,
+    [ATTEMPT_RETENTION_DAYS],
+  );
+  return rowCount ?? 0;
+}
