@@ -285,7 +285,7 @@ function RoundScreen({
         event={play.event}
         busy={busy}
         onAnswer={(choice) => act(async () => setPlay(await answerEvent(play.playId, choice)))}
-        onTimeout={() => fetchPlay(play.playId).then(setPlay).catch(toastError)}
+        onTimeout={() => void fetchPlay(play.playId).then(setPlay).catch(toastError)}
       />
     );
   }

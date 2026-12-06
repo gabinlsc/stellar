@@ -194,7 +194,7 @@ export function zoneOf(score: number): (typeof ZONES)[number] | null {
 /** « 384 400 km », « 1,3 milliard de km » : lisible, en français. */
 export function formatKm(km: number): string {
   const n = (v: number, d: number) =>
-    v.toLocaleString('fr-FR', { maximumFractionDigits: d }).replace(/ | /g, ' ');
+    v.toLocaleString('fr-FR', { maximumFractionDigits: d }).replace(/\u202f|\u00a0/g, ' ');
   if (km < 1_000_000) return `${n(Math.round(km), 0)} km`;
   if (km < 1_000_000_000) {
     const m = km / 1_000_000;
