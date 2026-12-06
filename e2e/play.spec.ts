@@ -66,6 +66,9 @@ test('une manche complète : bonne réponse, refus sans pénalité, passer, bila
     page.getByRole('heading', { name: 'Manche 1 terminée : 2 réponses sur 7' }),
   ).toBeVisible();
   await expect(page.getByText(/Zone atteinte : /)).toBeVisible();
+  // Gains de la manche (crédits, premier succès) et partage de la grille.
+  await expect(page.getByRole('list', { name: 'Gains' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Partager' })).toBeVisible();
   await expect(
     page.getByText(/Estimation : la rareté de tes réponses est recalculée cette nuit/),
   ).toBeVisible();

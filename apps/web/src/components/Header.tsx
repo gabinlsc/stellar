@@ -1,9 +1,18 @@
 'use client';
 
-import { BookOpen, CircleUserRound, Play, Shield, UserRound } from 'lucide-react';
+import {
+  BookOpen,
+  CircleUserRound,
+  Play,
+  Rocket as RocketIcon,
+  Shield,
+  Trophy,
+  UserRound,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { openPanel } from '@/lib/panels';
+import { shipOf } from '@/lib/ship';
 import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
 
@@ -29,7 +38,7 @@ export function Header() {
           className="mr-auto flex items-center gap-2 font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl"
           aria-label="STELLAR, accueil"
         >
-          <Rocket className="h-9 w-9" />
+          <Rocket className="h-9 w-9" skin={shipOf(me).skin} />
           <span className="hl-night">Stellar</span>
         </Link>
         {user ? (
@@ -54,6 +63,8 @@ export function Header() {
       </header>
       <nav aria-label="Principale" className="mx-auto flex w-full max-w-5xl flex-wrap gap-2 px-4">
         {nav('/jouer', 'Jouer', Play)}
+        {nav('/classement', 'Classement', Trophy)}
+        {nav('/hangar', 'Hangar', RocketIcon)}
         {nav('/comment-jouer', 'Comment jouer', BookOpen)}
         {user?.admin && nav('/admin', 'Administration', Shield)}
       </nav>

@@ -238,6 +238,69 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX day_results_rank_idx ON day_results (day, rank);
     `,
   },
+  {
+    id: '007_progress_social',
+    sql: `
+      -- Crédits virtuels (jamais achetables, sans valeur) et apparence du vaisseau choisie.
+      ALTER TABLE users ADD COLUMN credits integer NOT NULL DEFAULT 0 CHECK (credits >= 0);
+      ALTER TABLE users ADD COLUMN skin text NOT NULL DEFAULT 'classique';
+
+      -- Mouvements de crédits : une ligne par gain ou dépense ; (reason, ref) unique par joueur, ce qui rend chaque
+      -- gain idempotent (une manche, une quête d'un jour, un succès ne rapportent qu'une fois).
+      CREATE TABLE credit_ledger (
+        id          bigserial PRIMARY KEY,
+        user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        delta       integer NOT NULL,
+        reason      text NOT NULL CHECK (reason IN ('round', 'quest', 'achievement', 'chest', 'skin')),
+        ref         text NOT NULL,
+        created_at  timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (user_id, reason, ref)
+      );
+
+      CREATE TABLE user_skins (
+        user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        skin         text NOT NULL,
+        acquired_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, skin)
+      );
+      CREATE TABLE user_achievements (
+        user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id         text NOT NULL,
+        earned_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, id)
+      );
+      CREATE TABLE user_cards (
+        user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id           text NOT NULL,
+        unlocked_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, id)
+      );
+      CREATE TABLE user_quests (
+        user_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day       date NOT NULL,
+        quest     text NOT NULL,
+        done_at   timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, day, quest)
+      );
+
+      -- Ligues privées (profils glsc.fr) : un code de 6 caractères à partager.
+      CREATE TABLE leagues (
+        id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        code        text NOT NULL UNIQUE CHECK (code ~ '^[A-Z2-9]{6}$'),
+        name        text NOT NULL CHECK (char_length(name) BETWEEN 3 AND 24),
+        owner_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at  timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE league_members (
+        league_id  uuid NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+        user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        joined_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (league_id, user_id)
+      );
+      CREATE INDEX league_members_user_idx ON league_members (user_id);
+      CREATE INDEX plays_user_day_idx ON plays (user_id, day) WHERE ranked;
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;

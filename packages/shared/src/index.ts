@@ -10,3 +10,6 @@ export * from './schedule';
 export * from './admin';
 export * from './themes';
 export * from './scoring';
+export * from './progress';
+export * from './collection';
+export * from './social';
