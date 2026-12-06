@@ -80,7 +80,12 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 | Distance : correspondance fixe, strictement croissante, zones jusqu'à Voyager 1 (25 milliards de km)       | ✅   | `scoring.test.ts` (12 000 scores, chaque zone, manche parfaite = Voyager 1)                                       |
 | Recalcul de la nuit déterministe et idempotent, manches abandonnées closes, rejoué après modération        | ✅   | `scoring.test.ts` (ordre indifférent), `scoring.integration.test.ts` (deux passages identiques, journée corrigée) |
 | `results.jsonl` : une ligne par profil et par jour, jamais pour un compte d'appareil, via la boîte d'envoi | ✅   | `scoring.integration.test.ts`, `results.integration.test.ts`                                                      |
-| Classements, ligues, quêtes, collection                                                                    | ❌   | phase 5                                                                                                           |
+| Classements jour, semaine, mois (profils glsc.fr), top 50 + ma ligne, estimation signalée                  | ✅   | `social.integration.test.ts`, `e2e/social.spec.ts`                                                                |
+| Saisons mensuelles (podium des mois passés)                                                                | ✅   | `social.integration.test.ts`                                                                                      |
+| Ligues privées : code de 6 caractères, filtre d'insultes, départ du créateur, suppression du compte        | ✅   | `social.integration.test.ts`, `e2e/social.spec.ts`                                                                |
+| Quêtes du jour (identiques pour tous), succès, crédits virtuels crédités une seule fois                    | ✅   | `progress.test.ts`, `social.integration.test.ts` (appels concurrents)                                             |
+| Hangar : vaisseaux, coffres, équipement, jamais sous zéro crédit ; collection de fiches sourcées           | ✅   | `social.integration.test.ts`, `e2e/social.spec.ts`                                                                |
+| Grille de partage en émojis                                                                                | ✅   | `progress.test.ts`, `e2e/play.spec.ts`                                                                            |
 | Duels en temps réel                                                                                        | ❌   | phase 6                                                                                                           |
 | Archives, mode sans fin, PWA, portfolio                                                                    | ❌   | phase 7                                                                                                           |
 
@@ -131,8 +136,11 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
   déjà envoyée pour ce jour n'est pas réécrite (le fichier n'est qu'ajouté, jamais modifié).
 - **Distances** : les distances des zones sont des moyennes arrondies depuis la Terre (les planètes s'éloignent et
   se rapprochent au fil de l'année). Elles sont fixées une fois pour toutes, pour que les scores restent comparables.
-- **Événements** : le lot 001 n'a pas encore d'événements (vrai/faux, QCM) ; ils seront ajoutés aux questions par
-  lots. Sans événement sur la question, aucun ne survient.
+- **Événements** : 68 des 123 questions du lot 001 ont un événement (vrai/faux, QCM). Sans événement sur la
+  question, aucun ne survient.
+- **Fusion d'un compte d'appareil dans un profil** : crédits, vaisseaux, succès et fiches sont fusionnés ; ce chemin
+  n'est couvert que par les tests de fusion des parties, pas par un test dédié à la progression.
+- **Couverture du serveur** : 96,5 % des instructions (objectif 97 %) ; elle sera relevée à l'audit final.
 - **Pas encore en ligne.** Rien n'a encore été exécuté sur le VPS : certificat Let's Encrypt, nginx de glsc.fr et
   service de profils réel ne seront vérifiés qu'au premier déploiement.
 - **Protection de la branche `main`** : le forfait GitHub gratuit ne permet pas de protéger une branche d'un dépôt

@@ -4,7 +4,13 @@ import type {
   AdminOverview,
   AdminQuestion,
   AttemptResponse,
+  ChestResult,
   DayView,
+  LeaderboardView,
+  LeagueView,
+  Period,
+  ProgressView,
+  SeasonView,
   MeResponse,
   ModerationItem,
   ModerationResult,
@@ -43,6 +49,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     const msg = err?.error ?? `Erreur ${res.status}`;
     throw new ApiError(res.status, msg.charAt(0).toUpperCase() + msg.slice(1), err?.code);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -99,3 +106,25 @@ export const adminDecide = (
       },
 ) => request<ModerationResult>('POST', '/admin/moderation', body);
 export const ADMIN_EXPORT_URL = `${API}/admin/moderation/export`;
+
+// ---------- Progression ----------
+
+export const fetchProgress = () => request<ProgressView>('GET', '/progress');
+export const equipSkin = (skin: string) =>
+  request<ProgressView>('POST', '/progress/skin', { skin });
+export const buySkin = (skin: string) => request<ProgressView>('POST', '/progress/buy', { skin });
+export const openChest = () => request<ChestResult>('POST', '/progress/chest');
+
+// ---------- Classements et ligues ----------
+
+export const fetchLeaderboard = (period: Period, league?: string) =>
+  request<LeaderboardView>(
+    'GET',
+    `/leaderboard?period=${period}${league ? `&league=${encodeURIComponent(league)}` : ''}`,
+  );
+export const fetchSeasons = () => request<SeasonView[]>('GET', '/seasons');
+export const fetchLeagues = () => request<LeagueView[]>('GET', '/leagues');
+export const createLeague = (name: string) => request<LeagueView>('POST', '/leagues', { name });
+export const joinLeague = (code: string) => request<LeagueView>('POST', '/leagues/join', { code });
+export const leaveLeague = (code: string) =>
+  request<void>('DELETE', `/leagues/${encodeURIComponent(code)}`);

@@ -11,6 +11,7 @@ import { registerSession } from './plugins/session';
 import { registerAccountRoutes } from './routes/account';
 import { registerAdminRoutes } from './routes/admin';
 import { registerGameRoutes } from './routes/game';
+import { registerSocialRoutes } from './routes/social';
 import { createServices, type Services } from './services';
 
 declare module 'fastify' {
@@ -126,10 +127,12 @@ export async function buildApp(env: ServerEnv, deps: AppDeps): Promise<FastifyIn
         env,
         users: services.users,
         privacy: services.privacy,
+        meExtras: (userId) => services.progress.ship(userId),
         ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       });
       registerAdminRoutes(api, { users: services.users, moderation: services.moderation });
       registerGameRoutes(api, { plays: services.plays });
+      registerSocialRoutes(api, { progress: services.progress, boards: services.boards });
       done();
     },
     { prefix: '/api' },

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { enterOnDevice } from '@/lib/api';
 import { toastError } from '@/lib/toast';
+import { shipOf } from '@/lib/ship';
 import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
 
@@ -17,7 +18,7 @@ export function HomeHero() {
   return (
     <section className="card flex flex-col gap-4 p-5" aria-labelledby="h-t">
       <div className="flex items-center gap-3">
-        <Rocket className="h-14 w-14 animate-float" />
+        <Rocket className="h-14 w-14 animate-float" skin={shipOf(me).skin} />
         <h2 id="h-t" className="text-2xl">
           {user ? `Salut ${user.name} !` : 'Prêt au décollage ?'}
         </h2>

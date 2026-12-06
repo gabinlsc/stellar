@@ -1,6 +1,6 @@
 'use client';
 
-import type { DayView, EventView, PlayView, QuestionOutcome } from '@stellar/shared';
+import type { DayView, EventView, PlayView, ProgressView, QuestionOutcome } from '@stellar/shared';
 import {
   EVENT_MS,
   MAX_ANSWER_LENGTH,
@@ -10,9 +10,21 @@ import {
   THEMES,
   formatKm,
   scoreToKm,
+  shareText,
   zoneOf,
 } from '@stellar/shared';
-import { Check, Flag, Lock, Play, RotateCcw, SkipForward, Timer, X, Zap } from 'lucide-react';
+import {
+  Check,
+  Flag,
+  Lock,
+  Play,
+  RotateCcw,
+  Share2,
+  SkipForward,
+  Timer,
+  X,
+  Zap,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -22,13 +34,16 @@ import {
   enterOnDevice,
   fetchDay,
   fetchPlay,
+  fetchProgress,
   nextQuestion,
   passQuestion,
   sendAnswer,
   startRound,
 } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
-import { toastError } from '@/lib/toast';
+import { SITE_URL } from '@/lib/legal';
+import { shipOf } from '@/lib/ship';
+import { toast, toastError } from '@/lib/toast';
 import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
 import { TierBadge } from './TierBadge';
@@ -595,12 +610,38 @@ function Recap({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const last = play.done[play.done.length - 1];
+  const { me, refresh } = useStellar();
+  const [news, setNews] = useState<ProgressView['news']>([]);
+  useEffect(() => {
+    // Crédits, quêtes et succès gagnés pendant la manche.
+    fetchProgress()
+      .then((p) => {
+        setNews(p.news);
+        void refresh();
+      })
+      .catch(() => undefined);
+  }, [refresh]);
+  const share = () => {
+    const text = shareText(
+      play.day,
+      play.round,
+      play.score,
+      play.done.map((d) => d.tier),
+      SITE_URL,
+    );
+    const done = () => toast('Résultat copié : colle-le où tu veux');
+    if (typeof navigator.share === 'function') {
+      navigator.share({ text }).catch(() => undefined);
+    } else {
+      navigator.clipboard.writeText(text).then(done).catch(toastError);
+    }
+  };
   return (
     <section className="flex flex-col gap-4" aria-labelledby="recap">
       {last && <Outcome outcome={last} playId={play.playId} setPlay={setPlay} />}
       <div className="card flex flex-col gap-3 p-5">
         <div className="flex items-center gap-3">
-          <Rocket className="h-12 w-12" />
+          <Rocket className="h-12 w-12" skin={shipOf(me).skin} />
           <h2 id="recap" ref={heading} tabIndex={-1} className="text-2xl">
             Manche {play.round} terminée : {found} réponse{found > 1 ? 's' : ''} sur{' '}
             {QUESTIONS_PER_ROUND}
@@ -634,12 +675,29 @@ function Recap({
               : 'Estimation : la rareté de tes réponses est recalculée cette nuit avec celles de tous les joueurs du jour.'}
           </p>
         </div>
+        {news.length > 0 && (
+          <ul
+            className="flex flex-col gap-1 rounded-xl border-3 border-ink bg-mint p-3"
+            aria-label="Gains"
+          >
+            {news.map((n) => (
+              <li key={`${n.kind}-${n.label}`} className="font-bold">
+                {n.kind === 'card'
+                  ? `Nouvelle fiche de collection : ${n.label}`
+                  : `${n.kind === 'quest' ? 'Quête accomplie' : 'Succès'} : ${n.label} (+${n.credits} crédits)`}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="flex flex-wrap gap-3">
           <button className="btn btn-banana" onClick={onExit}>
             Retour aux manches
           </button>
-          <Link className="btn" href="/">
-            Accueil
+          <button className="btn btn-sky" onClick={share}>
+            <Share2 className="h-5 w-5" strokeWidth={3} aria-hidden /> Partager
+          </button>
+          <Link className="btn" href="/hangar">
+            Hangar
           </Link>
         </div>
       </div>
