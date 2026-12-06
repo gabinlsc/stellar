@@ -128,7 +128,7 @@ export async function buildApp(env: ServerEnv, deps: AppDeps): Promise<FastifyIn
         privacy: services.privacy,
         ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       });
-      registerAdminRoutes(api, { users: services.users });
+      registerAdminRoutes(api, { users: services.users, moderation: services.moderation });
       registerGameRoutes(api, { plays: services.plays });
       done();
     },

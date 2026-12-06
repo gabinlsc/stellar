@@ -128,7 +128,8 @@ export async function importBank(
           [q.id, JSON.stringify(q.answers)],
         );
         await tx.query(
-          `UPDATE question_answers SET retired = true WHERE question_id = $1 AND NOT (id = ANY($2::text[]))`,
+          `UPDATE question_answers SET retired = true
+           WHERE question_id = $1 AND NOT (id = ANY($2::text[])) AND id NOT LIKE 'mod-%'`,
           [q.id, q.answers.map((a) => a.id)],
         );
       }

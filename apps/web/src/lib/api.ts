@@ -1,4 +1,15 @@
-import type { AttemptResponse, DayView, MeResponse, PlayView } from '@stellar/shared';
+import type {
+  AdminBatch,
+  AdminBatchPage,
+  AdminOverview,
+  AdminQuestion,
+  AttemptResponse,
+  DayView,
+  MeResponse,
+  ModerationItem,
+  ModerationResult,
+  PlayView,
+} from '@stellar/shared';
 
 /** Relatif : le proxy (nginx ou Caddy en production, le rewrite Next en dev) route /api vers le serveur. */
 const API = '/api';
@@ -59,3 +70,30 @@ export const sendAnswer = (id: string, text: string) =>
   request<AttemptResponse>('POST', `/play/${id}/answer`, { text });
 export const passQuestion = (id: string) => request<PlayView>('POST', `/play/${id}/pass`);
 export const nextQuestion = (id: string) => request<PlayView>('POST', `/play/${id}/next`);
+export const contestAnswer = (id: string, position: number) =>
+  request<PlayView>('POST', `/play/${id}/contest`, { position });
+
+// ---------- Administration ----------
+
+export const adminOverview = () => request<AdminOverview>('GET', '/admin/overview');
+export const adminBatch = (batch: string, page: number) =>
+  request<AdminBatchPage>('GET', `/admin/batches/${batch}?page=${page}`);
+export const adminDecideBatch = (batch: string, status: AdminBatch['status']) =>
+  request<AdminBatch>('POST', `/admin/batches/${batch}`, { status });
+export const adminQuestion = (id: string) =>
+  request<AdminQuestion>('GET', `/admin/questions/${id}`);
+export const adminExclude = (id: string, excluded: boolean) =>
+  request<AdminQuestion>('POST', `/admin/questions/${id}/exclude`, { excluded });
+export const adminQueue = () => request<ModerationItem[]>('GET', '/admin/moderation');
+export const adminDecide = (
+  body:
+    | { questionId: string; key: string; decision: 'reject' }
+    | {
+        questionId: string;
+        key: string;
+        decision: 'accept';
+        answerId: string | null;
+        label?: string;
+      },
+) => request<ModerationResult>('POST', '/admin/moderation', body);
+export const ADMIN_EXPORT_URL = `${API}/admin/moderation/export`;

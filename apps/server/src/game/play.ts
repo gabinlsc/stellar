@@ -8,7 +8,7 @@ import {
   ROUNDS_PER_DAY,
   addDays,
   answerElapsedMs,
-  buildMatcher,
+  compactKey,
   isLastSecond,
   nextParisMidnight,
   normalizeAnswer,
@@ -19,13 +19,13 @@ import {
   type AttemptResponse,
   type AttemptVerdict,
   type DayView,
-  type Matcher,
   type PlayView,
   type QuestionOutcome,
 } from '@stellar/shared';
 import type { Db } from '../db/pool';
 import { AppError } from '../http-error';
 import { inTx } from '../users/service';
+import type { AnswerBooks } from './answers';
 import type { DailyService } from './daily';
 
 type Outcome = 'answered' | 'passed' | 'timeout' | 'exhausted' | 'expired';
@@ -44,11 +44,8 @@ interface PlayRow {
   last_attempt_at: Date | null;
 }
 
-interface CachedQuestion {
-  hash: string;
-  matcher: Matcher;
-  labels: Map<string, string>;
-}
+/** Contestations par joueur et par 24 h (au-delà, c'est de l'abus : la file de modération reste lisible). */
+export const MAX_CONTESTS_PER_DAY = 10;
 
 const notFound = () => new AppError(404, 'manche introuvable', 'not_found');
 
@@ -61,11 +58,10 @@ export const dayDeadline = (day: string): number => parisMidnight(addDays(day, 1
  * jamais la liste des réponses : seulement l'énoncé, puis la réponse qu'il a donnée si elle est acceptée.
  */
 export class PlayService {
-  private readonly matchers = new Map<string, CachedQuestion>();
-
   constructor(
     private readonly db: Db,
     private readonly daily: DailyService,
+    private readonly books: AnswerBooks,
     private readonly now: () => number = Date.now,
   ) {}
 
@@ -177,7 +173,7 @@ export class PlayService {
         };
       }
       const questionId = await this.questionAt(tx, play, play.position);
-      const q = await this.question(tx, questionId);
+      const q = await this.books.get(tx, questionId);
       const m = q.matcher.match(text);
       const answerId = m.status === 'match' ? m.answerId : null;
       await tx.query(
@@ -355,31 +351,6 @@ export class PlayService {
     return rows[0]!.question_id;
   }
 
-  /** Réponses acceptées d'une question, en cache tant que la question ne change pas. Ne quitte jamais le serveur. */
-  private async question(tx: pg.PoolClient, id: string): Promise<CachedQuestion> {
-    const { rows } = await tx.query<{ content_hash: string }>(
-      'SELECT content_hash FROM questions WHERE id = $1',
-      [id],
-    );
-    const hash = rows[0]!.content_hash;
-    const hit = this.matchers.get(id);
-    if (hit?.hash === hash) return hit;
-    const answers = (
-      await tx.query<{ id: string; label: string; variants: string[]; person: boolean }>(
-        'SELECT id, label, variants, person FROM question_answers WHERE question_id = $1 AND NOT retired',
-        [id],
-      )
-    ).rows;
-    const entry = {
-      hash,
-      matcher: buildMatcher(answers),
-      labels: new Map(answers.map((a) => [a.id, a.label])),
-    };
-    if (this.matchers.size > 2_000) this.matchers.clear();
-    this.matchers.set(id, entry);
-    return entry;
-  }
-
   private async render(tx: pg.PoolClient, play: PlayRow): Promise<PlayView> {
     const done = await tx.query<{
       position: number;
@@ -390,11 +361,22 @@ export class PlayService {
       anecdote: string;
       source_title: string;
       source_url: string;
+      refused: string | null;
+      contest: string | null;
     }>(
-      `SELECT a.position, q.prompt, qa.label, a.elapsed_ms, a.last_second, q.anecdote, q.source_title, q.source_url
+      `SELECT a.position, q.prompt, coalesce(qa.label, md.label) AS label, a.elapsed_ms, a.last_second, q.anecdote,
+              q.source_title, q.source_url, c.status AS contest,
+              CASE WHEN a.answer_id IS NULL THEN (
+                SELECT t.raw FROM attempts t
+                WHERE t.play_id = a.play_id AND t.position = a.position AND t.answer_id IS NULL
+                ORDER BY t.id DESC LIMIT 1) END AS refused
        FROM play_answers a
        JOIN questions q ON q.id = a.question_id
        LEFT JOIN question_answers qa ON qa.question_id = a.question_id AND qa.id = a.answer_id
+       LEFT JOIN moderation_decisions md
+         ON md.question_id = a.question_id AND md.answer_id = a.answer_id AND md.decision = 'accept'
+            AND a.answer_id LIKE 'mod-%'
+       LEFT JOIN contests c ON c.play_id = a.play_id AND c.position = a.position
        WHERE a.play_id = $1 ORDER BY a.position`,
       [play.id],
     );
@@ -427,10 +409,49 @@ export class PlayService {
         lastSecond: r.last_second,
         anecdote: r.anecdote,
         source: { title: r.source_title, url: r.source_url },
+        refused: r.refused,
+        contest:
+          (r.contest as QuestionOutcome['contest'] | null) ?? (r.refused ? 'available' : 'none'),
       })),
       current,
       finished: play.state === 'finished',
     };
+  }
+
+  /**
+   * « Je conteste » : la dernière réponse refusée d'une question restée sans réponse part en tête de la file de
+   * modération. Une seule contestation par question d'une manche.
+   */
+  async contest(userId: string, playId: string, position: number): Promise<PlayView> {
+    return this.withPlay(userId, playId, async (tx, play) => {
+      const { rows } = await tx.query<{ question_id: string; raw: string; normalized: string }>(
+        `SELECT t.question_id, t.raw, t.normalized FROM play_answers a
+         JOIN attempts t ON t.play_id = a.play_id AND t.position = a.position AND t.answer_id IS NULL
+         WHERE a.play_id = $1 AND a.position = $2 AND a.answer_id IS NULL
+         ORDER BY t.id DESC LIMIT 1`,
+        [play.id, position],
+      );
+      const last = rows[0];
+      if (!last)
+        throw new AppError(409, 'rien à contester sur cette question', 'nothing_to_contest');
+      const today = await tx.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM contests WHERE user_id = $1 AND created_at > now() - interval '1 day'`,
+        [userId],
+      );
+      if (today.rows[0]!.n >= MAX_CONTESTS_PER_DAY) {
+        throw new AppError(
+          429,
+          'tu as déjà beaucoup contesté aujourd’hui : reviens demain',
+          'too_many_contests',
+        );
+      }
+      await tx.query(
+        `INSERT INTO contests (play_id, position, user_id, question_id, key, raw)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+        [play.id, position, userId, last.question_id, compactKey(last.normalized), last.raw],
+      );
+      return this.render(tx, play);
+    });
   }
 
   // ---------- comptes et RGPD ----------
@@ -458,17 +479,29 @@ export class PlayService {
        FROM plays p WHERE p.user_id = $1 ORDER BY p.day, p.round, p.started_at`,
       [userId],
     );
-    return { plays: plays.rows };
+    const contests = await db.query(
+      `SELECT question_id AS question, raw AS text, status, created_at FROM contests
+       WHERE user_id = $1 ORDER BY created_at`,
+      [userId],
+    );
+    return { plays: plays.rows, contests: contests.rows };
   }
 }
 
 /** Les textes saisis (essais) ne sont gardés que le temps de la modération et des statistiques. */
 export const ATTEMPT_RETENTION_DAYS = 120;
 
+/** Contestations : effacées une fois relues et anciennes (confidentialité : 90 jours). */
+export const CONTEST_RETENTION_DAYS = 90;
+
 export async function purgeAttempts(db: Db): Promise<number> {
-  const { rowCount } = await db.query(
+  const attempts = await db.query(
     `DELETE FROM attempts WHERE created_at < now() - make_interval(days => $1)`,
     [ATTEMPT_RETENTION_DAYS],
   );
-  return rowCount ?? 0;
+  const contests = await db.query(
+    `DELETE FROM contests WHERE created_at < now() - make_interval(days => $1)`,
+    [CONTEST_RETENTION_DAYS],
+  );
+  return (attempts.rowCount ?? 0) + (contests.rowCount ?? 0);
 }

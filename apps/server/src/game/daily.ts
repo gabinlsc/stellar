@@ -7,7 +7,7 @@ const PLAN_LOCK = 7_830_528;
 /** Questions validées (lot approuvé) et toujours en service : les seules qui peuvent être programmées. */
 const PLAYABLE = `
   FROM questions q JOIN question_batches b ON b.batch = q.batch
-  WHERE b.status = 'approved' AND NOT q.retired`;
+  WHERE b.status = 'approved' AND NOT q.retired AND NOT q.excluded`;
 
 /**
  * Partie du jour : composée à la première demande du jour (par n'importe quel joueur), enregistrée, puis identique

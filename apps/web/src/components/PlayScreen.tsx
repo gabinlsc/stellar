@@ -7,11 +7,12 @@ import {
   QUESTION_MS,
   QUESTIONS_PER_ROUND,
 } from '@stellar/shared';
-import { Check, Lock, Play, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
+import { Check, Flag, Lock, Play, RotateCcw, SkipForward, Timer, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
+  contestAnswer,
   enterOnDevice,
   fetchDay,
   fetchPlay,
@@ -247,13 +248,13 @@ function RoundScreen({
 
   const last = play.done[play.done.length - 1];
 
-  if (play.finished) return <Recap play={play} onExit={onExit} />;
+  if (play.finished) return <Recap play={play} onExit={onExit} setPlay={setPlay} />;
 
   if (!q && last) {
     return (
       <section className="flex flex-col gap-4" aria-labelledby="outcome">
         <Progress play={play} />
-        <Outcome outcome={last} headingId="outcome" />
+        <Outcome outcome={last} headingId="outcome" playId={play.playId} setPlay={setPlay} />
         <button
           className="btn btn-banana self-start"
           autoFocus
@@ -358,7 +359,67 @@ function Progress({ play }: { play: PlayView }) {
   );
 }
 
-function Outcome({ outcome, headingId }: { outcome: QuestionOutcome; headingId?: string }) {
+/** « Je conteste » : envoie la réponse refusée à la modération ; affiche ensuite l'état de la contestation. */
+function Contest({
+  outcome,
+  playId,
+  setPlay,
+  compact = false,
+}: {
+  outcome: QuestionOutcome;
+  playId: string;
+  setPlay: (p: PlayView) => void;
+  compact?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  if (outcome.contest === 'none') return null;
+  if (outcome.contest !== 'available') {
+    const text = {
+      open: 'Contestation envoyée : un administrateur va la relire.',
+      accepted: 'Contestation acceptée : ta réponse compte.',
+      rejected: 'Contestation relue : la réponse n’est pas retenue.',
+    }[outcome.contest];
+    return <p className="text-sm font-bold">{text}</p>;
+  }
+  return (
+    <div
+      className={compact ? '' : 'flex flex-col gap-2 rounded-xl border-3 border-ink bg-white p-3'}
+    >
+      {!compact && (
+        <p className="text-sm">
+          Ta réponse « {outcome.refused} » n’a pas été reconnue. Si elle est juste, conteste : elle
+          sera relue et, si elle est acceptée, comptera pour toi et pour tout le monde.
+        </p>
+      )}
+      <button
+        className="btn btn-coral self-start !min-h-9 !py-1 text-sm"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          contestAnswer(playId, outcome.position)
+            .then(setPlay)
+            .catch(toastError)
+            .finally(() => setBusy(false));
+        }}
+      >
+        <Flag className="h-4 w-4" strokeWidth={3} aria-hidden /> Je conteste
+        <span className="sr-only"> la question {outcome.position}</span>
+      </button>
+    </div>
+  );
+}
+
+function Outcome({
+  outcome,
+  headingId,
+  playId,
+  setPlay,
+}: {
+  outcome: QuestionOutcome;
+  headingId?: string;
+  playId: string;
+  setPlay: (p: PlayView) => void;
+}) {
   return (
     <div className="card flex flex-col gap-3 p-5" role="status">
       <p className="text-sm font-bold">{outcome.prompt}</p>
@@ -393,18 +454,27 @@ function Outcome({ outcome, headingId }: { outcome: QuestionOutcome; headingId?:
           {outcome.source.title}
         </a>
       </p>
+      <Contest outcome={outcome} playId={playId} setPlay={setPlay} />
     </div>
   );
 }
 
-function Recap({ play, onExit }: { play: PlayView; onExit: () => void }) {
+function Recap({
+  play,
+  onExit,
+  setPlay,
+}: {
+  play: PlayView;
+  onExit: () => void;
+  setPlay: (p: PlayView) => void;
+}) {
   const found = play.done.filter((d) => d.label).length;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const last = play.done[play.done.length - 1];
   return (
     <section className="flex flex-col gap-4" aria-labelledby="recap">
-      {last && <Outcome outcome={last} />}
+      {last && <Outcome outcome={last} playId={play.playId} setPlay={setPlay} />}
       <div className="card flex flex-col gap-3 p-5">
         <div className="flex items-center gap-3">
           <Rocket className="h-12 w-12" />
@@ -415,10 +485,13 @@ function Recap({ play, onExit }: { play: PlayView; onExit: () => void }) {
         </div>
         <ol className="flex flex-col gap-1">
           {play.done.map((d) => (
-            <li key={d.position} className="flex gap-2">
+            <li key={d.position} className="flex flex-wrap items-center gap-2">
               <span className="font-bold tabular-nums">{d.position}.</span>
-              <span className="flex-1">{d.prompt}</span>
-              <span className="font-bold">{d.label ?? '—'}</span>
+              <span className="min-w-0 flex-1">{d.prompt}</span>
+              <span className="font-bold">{d.label ?? (d.refused ? `« ${d.refused} »` : '—')}</span>
+              {d.position !== last?.position && (
+                <Contest outcome={d} playId={play.playId} setPlay={setPlay} compact />
+              )}
             </li>
           ))}
         </ol>

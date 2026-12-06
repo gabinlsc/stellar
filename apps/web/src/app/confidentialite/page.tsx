@@ -34,7 +34,9 @@ export default function Confidentialite() {
         </li>
         <li>
           <b>Contestations</b> : la réponse contestée et la question, pour que l’administrateur la
-          relise. Effacées au bout de 90 jours.
+          relise. Effacées au bout de 90 jours. Les textes que tu tapes pendant une question (y
+          compris les réponses refusées) servent à la modération et sont effacés au bout de 120
+          jours.
         </li>
         <li>
           <b>Journaux techniques</b> du serveur (adresse IP, page demandée, date) : pour la sécurité

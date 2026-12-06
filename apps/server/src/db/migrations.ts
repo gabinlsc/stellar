@@ -160,6 +160,43 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX attempts_play_idx ON attempts (play_id);
     `,
   },
+  {
+    id: '005_moderation',
+    sql: `
+      -- Question écartée par l'administrateur (indépendamment de l'import, qui ne touche pas à ce choix).
+      ALTER TABLE questions ADD COLUMN excluded boolean NOT NULL DEFAULT false;
+      -- Révision des décisions de modération : invalide le cache des réponses acceptées.
+      ALTER TABLE questions ADD COLUMN mod_rev integer NOT NULL DEFAULT 0;
+
+      -- Décisions de modération : une écriture inconnue (clé normalisée) acceptée ou refusée pour une question.
+      -- Acceptée : rattachée à une réponse de la banque (autre écriture) ou nouvelle réponse « mod-… ».
+      CREATE TABLE moderation_decisions (
+        question_id  text NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+        key          text NOT NULL,
+        decision     text NOT NULL CHECK (decision IN ('accept', 'reject')),
+        answer_id    text,
+        label        text,
+        decided_at   timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (question_id, key),
+        CHECK ((decision = 'accept') = (answer_id IS NOT NULL))
+      );
+
+      -- « Je conteste » : un joueur signale qu'une réponse refusée aurait dû être acceptée.
+      CREATE TABLE contests (
+        play_id     uuid NOT NULL REFERENCES plays(id) ON DELETE CASCADE,
+        position    smallint NOT NULL,
+        user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        question_id text NOT NULL REFERENCES questions(id),
+        key         text NOT NULL,
+        raw         text NOT NULL,
+        status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'rejected')),
+        created_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (play_id, position)
+      );
+      CREATE INDEX contests_open_idx ON contests (question_id, key) WHERE status = 'open';
+      CREATE INDEX contests_user_idx ON contests (user_id, created_at);
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;

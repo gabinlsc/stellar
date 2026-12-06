@@ -1,6 +1,8 @@
 import type { ServerEnv } from '@stellar/shared';
 import type { Db } from './db/pool';
+import { AnswerBooks } from './game/answers';
 import { DailyService } from './game/daily';
+import { ModerationService } from './game/moderation';
 import { PlayService, purgeAttempts } from './game/play';
 import { ResultsService } from './social/results';
 import { PrivacyService } from './users/privacy';
@@ -13,6 +15,7 @@ export interface Services {
   results: ResultsService;
   daily: DailyService;
   plays: PlayService;
+  moderation: ModerationService;
 }
 
 export interface ServiceOptions {
@@ -29,11 +32,13 @@ export function createServices(env: ServerEnv, db: Db, opts: ServiceOptions = {}
     purge: () => results.purge(),
   });
   const daily = new DailyService(db);
-  const plays = new PlayService(db, daily, opts.now);
+  const books = new AnswerBooks();
+  const plays = new PlayService(db, daily, books, opts.now);
+  const moderation = new ModerationService(db, books, daily, opts.now);
   users.onMerge((tx, from, into) => plays.merge(tx, from, into));
   privacy.register({
     export: (d, userId) => plays.export(d, userId),
     purge: (d) => purgeAttempts(d),
   });
-  return { users, privacy, results, daily, plays };
+  return { users, privacy, results, daily, plays, moderation };
 }

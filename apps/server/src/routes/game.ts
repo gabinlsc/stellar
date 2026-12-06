@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { attemptSchema, startRoundSchema } from '@stellar/shared';
+import { attemptSchema, contestSchema, startRoundSchema } from '@stellar/shared';
 import { requireUser } from '../plugins/session';
 import type { PlayService } from '../game/play';
 
@@ -35,6 +35,9 @@ export function registerGameRoutes(api: FastifyInstance, deps: { plays: PlayServ
     },
   );
 
+  api.post<{ Params: { id: string } }>('/play/:id/contest', async (req) =>
+    plays.contest(requireUser(req), req.params.id, contestSchema.parse(req.body).position),
+  );
   api.post<{ Params: { id: string } }>('/play/:id/pass', async (req) =>
     plays.pass(requireUser(req), req.params.id),
   );
