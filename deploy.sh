@@ -213,11 +213,12 @@ esac
 # ---------- 1. Paquets de base + Docker ----------
 if ! command -v apt-get >/dev/null; then die "Seuls Debian/Ubuntu sont supportés."; fi
 export DEBIAN_FRONTEND=noninteractive
+# `ss` (iproute2) sert à repérer le nginx de l'hôte sur les ports 80/443 : sans lui, la détection échouerait en silence.
 if ! command -v git >/dev/null || ! command -v curl >/dev/null || ! command -v openssl >/dev/null \
-  || ! command -v rsync >/dev/null; then
-  log "Installation de git, curl, openssl, rsync…"
+  || ! command -v rsync >/dev/null || ! command -v ss >/dev/null; then
+  log "Installation de git, curl, openssl, rsync, iproute2…"
   apt-get update -qq
-  apt-get install -y -qq git curl openssl ca-certificates rsync
+  apt-get install -y -qq git curl openssl ca-certificates rsync iproute2
 fi
 
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
