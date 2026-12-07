@@ -98,15 +98,16 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 
 ### Fiabilité et exploitation
 
-| Point                                                                    | État | Preuve                                                                                                                         |
-| ------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Santé `/api/health`, métriques Prometheus privées                        | ✅   | `app.test.ts`, `db.integration.test.ts`, `e2e/smoke.spec.ts`                                                                   |
-| Migrations sous verrou, rejouables, annulées en cas d'erreur             | ✅   | `db.integration.test.ts`                                                                                                       |
-| Minuit à l'heure de Paris, changements d'heure compris                   | ✅   | `time.test.ts` : 1 200 jours simulés, 4 jours de 23 h et 3 jours de 25 h, minuit exact des jours de changement d'heure         |
-| results.jsonl : une seule fois, même après un arrêt brutal ; suppression | ✅   | `results.integration.test.ts` (transaction annulée, arrêt entre écriture et confirmation, ligne coupée, suppression de compte) |
-| Déploiement en une commande, idempotent, retour arrière automatique      | ⚠️   | `deploy.sh` adapté du casino ; syntaxe et shellcheck en CI. Pas encore exécuté sur un hôte (ni simulé, ni réel)                |
-| Sauvegardes quotidiennes vérifiées, restauration, copie hors serveur     | ⚠️   | scripts repris du casino (testés là-bas sur un hôte simulé) ; pas encore exécutés pour STELLAR                                 |
-| Premier déploiement réel                                                 | ❌   |                                                                                                                                |
+| Point                                                                    | État | Preuve                                                                                                                                                              |
+| ------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Santé `/api/health`, métriques Prometheus privées                        | ✅   | `app.test.ts`, `db.integration.test.ts`, `e2e/smoke.spec.ts`                                                                                                        |
+| Migrations sous verrou, rejouables, annulées en cas d'erreur             | ✅   | `db.integration.test.ts`                                                                                                                                            |
+| Minuit à l'heure de Paris, changements d'heure compris                   | ✅   | `time.test.ts` : 1 200 jours simulés, 4 jours de 23 h et 3 jours de 25 h, minuit exact des jours de changement d'heure                                              |
+| results.jsonl : une seule fois, même après un arrêt brutal ; suppression | ✅   | `results.integration.test.ts` (transaction annulée, arrêt entre écriture et confirmation, ligne coupée, suppression de compte)                                      |
+| Déploiement en une commande, idempotent, retour arrière automatique      | ⚠️   | `deploy.sh` adapté du casino ; syntaxe et shellcheck en CI. Pas encore exécuté sur un hôte (ni simulé, ni réel)                                                     |
+| Sauvegardes quotidiennes vérifiées, restauration, copie hors serveur     | ⚠️   | scripts repris du casino (testés là-bas sur un hôte simulé) ; pas encore exécutés pour STELLAR                                                                      |
+| Test de charge : 2 000 joueurs à minuit et 200 duellistes, zéro erreur   | ⚠️   | `docs/CHARGE.md` : p50 199 ms, p95 631 ms, p99 1,07 s, machine de test saturée (tout sur 4 processeurs) ; à 1 000 joueurs p99 35 ms. Pas mesuré sur le serveur réel |
+| Premier déploiement réel                                                 | ❌   |                                                                                                                                                                     |
 
 ### Sécurité
 

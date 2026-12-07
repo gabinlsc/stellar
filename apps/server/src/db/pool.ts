@@ -15,10 +15,10 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (v: string): string => v);
 
 export type Db = Pick<pg.Pool, 'query' | 'connect'>;
 
-export function createPool(connectionString: string): pg.Pool {
+export function createPool(connectionString: string, max = 20): pg.Pool {
   const pool = new pg.Pool({
     connectionString,
-    max: 10,
+    max,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
   });

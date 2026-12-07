@@ -18,6 +18,7 @@ describe('parseServerEnv', () => {
     expect(env.METRICS_TOKEN).toBeUndefined();
     expect(env.ADMIN_PIDS).toEqual([]);
     expect(env.GUEST_SIGNUPS_PER_HOUR).toBe(20);
+    expect(env.DB_POOL_MAX).toBe(20);
   });
 
   it('administrateurs : liste dédoublonnée, identifiants vérifiés', () => {
@@ -30,6 +31,12 @@ describe('parseServerEnv', () => {
     ).toEqual(['0123456789abcdef', 'fedcba9876543210']);
     expect(() => parseServerEnv({ ...base, ADMIN_PIDS: 'gabin' })).toThrow(/ADMIN_PIDS/);
     expect(() => parseServerEnv({ ...base, ADMIN_PIDS: '0123456789ABCDEF' })).toThrow(/ADMIN_PIDS/);
+  });
+
+  it('borne la taille du pool Postgres', () => {
+    expect(parseServerEnv({ ...base, DB_POOL_MAX: '40' }).DB_POOL_MAX).toBe(40);
+    expect(() => parseServerEnv({ ...base, DB_POOL_MAX: '1' })).toThrow(/DB_POOL_MAX/);
+    expect(() => parseServerEnv({ ...base, DB_POOL_MAX: '500' })).toThrow(/DB_POOL_MAX/);
   });
 
   it('traite les chaînes vides comme absentes', () => {

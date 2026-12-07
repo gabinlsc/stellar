@@ -379,6 +379,17 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: '010_live_rarity',
+    sql: `
+      -- Rareté en direct : chaque réponse d'une manche classée porte son jour, pour compter les réponses du jour à une
+      -- question sans joindre toutes les manches (requête la plus coûteuse à la ruée de minuit, voir tools/load).
+      ALTER TABLE play_answers ADD COLUMN live_day date;
+      UPDATE play_answers a SET live_day = p.day FROM plays p WHERE p.id = a.play_id AND p.ranked;
+      CREATE INDEX play_answers_live_idx ON play_answers (question_id, live_day, answer_id)
+        WHERE live_day IS NOT NULL;
+    `,
+  },
 ];
 
 const LOCK_KEY = 7_830_527;

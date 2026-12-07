@@ -50,8 +50,8 @@ export class ScoringService {
       `SELECT count(*)::int AS seen,
               count(*) FILTER (WHERE a.answer_id = $3)::int AS given,
               (SELECT prior_share FROM question_answers WHERE question_id = $2 AND id = $3) AS prior
-       FROM play_answers a JOIN plays p ON p.id = a.play_id
-       WHERE p.day = $1 AND p.ranked AND a.question_id = $2`,
+       FROM play_answers a
+       WHERE a.question_id = $2 AND a.live_day = $1`,
       [day, questionId, answerId],
     );
     const r = rows[0]!;

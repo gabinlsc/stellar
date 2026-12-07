@@ -408,8 +408,9 @@ export class PlayService {
       );
       for (const r of rows) {
         await tx.query(
-          `INSERT INTO play_answers (play_id, position, question_id, outcome) VALUES ($1, $2, $3, 'expired')`,
-          [play.id, r.position, r.question_id],
+          `INSERT INTO play_answers (play_id, position, question_id, outcome, live_day)
+           VALUES ($1, $2, $3, 'expired', $4)`,
+          [play.id, r.position, r.question_id, play.ranked ? play.day : null],
         );
       }
       await this.finish(tx, play, at);
@@ -424,8 +425,8 @@ export class PlayService {
     answer: { answerId: string; elapsed: number; lastSecond: boolean } | null = null,
   ): Promise<void> {
     await tx.query(
-      `INSERT INTO play_answers (play_id, position, question_id, answer_id, elapsed_ms, last_second, outcome)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      `INSERT INTO play_answers (play_id, position, question_id, answer_id, elapsed_ms, last_second, outcome, live_day)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         play.id,
         play.position,
@@ -434,6 +435,7 @@ export class PlayService {
         answer?.elapsed ?? null,
         !!answer?.lastSecond,
         outcome,
+        play.ranked ? play.day : null,
       ],
     );
     if (answer) {
@@ -629,6 +631,12 @@ export class PlayService {
        WHERE f.user_id = $1 AND f.ranked AND EXISTS (
          SELECT 1 FROM plays t WHERE t.user_id = $2 AND t.ranked AND t.day = f.day AND t.round = f.round)`,
       [from, into],
+    );
+    // Manches déclassées : leurs réponses ne comptent plus dans la rareté du jour.
+    await tx.query(
+      `UPDATE play_answers a SET live_day = NULL FROM plays p
+       WHERE p.id = a.play_id AND p.user_id = $1 AND NOT p.ranked AND a.live_day IS NOT NULL`,
+      [from],
     );
     await tx.query('UPDATE plays SET user_id = $2 WHERE user_id = $1', [from, into]);
   }
