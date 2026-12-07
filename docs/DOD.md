@@ -144,11 +144,11 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
   déjà envoyée pour ce jour n'est pas réécrite (le fichier n'est qu'ajouté, jamais modifié).
 - **Distances** : les distances des zones sont des moyennes arrondies depuis la Terre (les planètes s'éloignent et
   se rapprochent au fil de l'année). Elles sont fixées une fois pour toutes, pour que les scores restent comparables.
-- **Événements** : 68 des 123 questions du lot 001 ont un événement (vrai/faux, QCM). Sans événement sur la
+- **Événements** : 174 des 233 questions de la banque ont un événement (vrai/faux, QCM). Sans événement sur la
   question, aucun ne survient.
 - **Fusion d'un compte d'appareil dans un profil** : crédits, vaisseaux, succès et fiches sont fusionnés ; ce chemin
   n'est couvert que par les tests de fusion des parties, pas par un test dédié à la progression.
-- **Couverture** : règles pures (`packages/shared`) à 100 % des lignes ; serveur à 95,8 % des instructions et 87 %
+- **Couverture** : règles pures (`packages/shared`) à 100 % des lignes ; serveur à 95,9 % des instructions et 86,9 %
   des branches (seuils CI : 90 % et 80 %). Quelques chemins d'erreur (panne de base pendant une minuterie de duel)
   ne sont pas couverts.
 - **Duels sur un seul serveur** : le temps réel suppose une seule instance du serveur de jeu (pas d'adaptateur
