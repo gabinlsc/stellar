@@ -1,6 +1,7 @@
 import type { ServerEnv } from '@stellar/shared';
 import type { Db } from './db/pool';
 import { AnswerBooks } from './game/answers';
+import { ArchiveService, EndlessService } from './game/archives';
 import { DailyService } from './game/daily';
 import { DuelService } from './game/duels';
 import { ModerationService } from './game/moderation';
@@ -24,6 +25,8 @@ export interface Services {
   progress: ProgressService;
   boards: BoardService;
   duels: DuelService;
+  archives: ArchiveService;
+  endless: EndlessService;
 }
 
 export interface ServiceOptions {
@@ -49,8 +52,11 @@ export function createServices(env: ServerEnv, db: Db, opts: ServiceOptions = {}
   const progress = new ProgressService(db, opts.now, opts.random);
   const boards = new BoardService(db, opts.now);
   const duels = new DuelService(db, daily, books, results, opts.now);
+  const archives = new ArchiveService(db, books, opts.now);
+  const endless = new EndlessService(db, books, opts.now);
   users.onMerge((tx, from, into) => plays.merge(tx, from, into));
   users.onMerge((tx, from, into) => progress.merge(tx, from, into));
+  users.onMerge((tx, from, into) => endless.merge(tx, from, into));
   privacy.register({
     export: (d, userId) => progress.export(d, userId),
   });
@@ -62,8 +68,24 @@ export function createServices(env: ServerEnv, db: Db, opts: ServiceOptions = {}
     export: (d, userId) => duels.export(d, userId),
   });
   privacy.register({
+    export: (d, userId) => endless.export(d, userId),
+  });
+  privacy.register({
     export: (d, userId) => plays.export(d, userId),
     purge: (d) => purgeAttempts(d),
   });
-  return { users, privacy, results, daily, plays, moderation, scoring, progress, boards, duels };
+  return {
+    users,
+    privacy,
+    results,
+    daily,
+    plays,
+    moderation,
+    scoring,
+    progress,
+    boards,
+    duels,
+    archives,
+    endless,
+  };
 }

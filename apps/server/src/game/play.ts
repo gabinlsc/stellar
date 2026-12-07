@@ -163,6 +163,37 @@ export class PlayService {
     throw new AppError(409, 'manche en cours de création, réessaie', 'conflict');
   }
 
+  /**
+   * Rejoue une manche d'un jour passé (archives), hors classement : reprend la partie en cours sur cette manche, ou en
+   * commence une nouvelle. Rareté : celle des joueurs de ce jour-là.
+   */
+  async startArchive(userId: string, day: string, round: number): Promise<PlayView> {
+    const at = this.now();
+    if (day >= parisDay(at)) {
+      throw new AppError(404, 'les archives d’un jour ouvrent après minuit', 'not_open');
+    }
+    const { rows: exists } = await this.db.query(
+      'SELECT 1 FROM daily_rounds WHERE day = $1 AND round = $2 LIMIT 1',
+      [day, round],
+    );
+    if (!exists.length) throw new AppError(404, 'aucune partie ce jour-là', 'not_found');
+    const id = await inTx(this.db, async (tx) => {
+      await tx.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const { rows } = await tx.query<{ id: string }>(
+        `SELECT id FROM plays WHERE user_id = $1 AND day = $2 AND round = $3 AND NOT ranked AND state <> 'finished'`,
+        [userId, day, round],
+      );
+      if (rows[0]) return rows[0].id;
+      const ins = await tx.query<{ id: string }>(
+        `INSERT INTO plays (user_id, day, round, ranked, state, position, shown_at)
+         VALUES ($1, $2, $3, false, 'asking', 1, $4) RETURNING id`,
+        [userId, day, round, new Date(at)],
+      );
+      return ins.rows[0]!.id;
+    });
+    return this.view(userId, id);
+  }
+
   async view(userId: string, playId: string): Promise<PlayView> {
     return this.withPlay(userId, playId, (tx, play) => this.render(tx, play));
   }
@@ -361,7 +392,12 @@ export class PlayService {
       await this.endEvent(tx, play, 'lost');
     }
     // (close() a pu terminer la manche : relire l'état.)
-    if ((play.state as PlayRow['state']) !== 'finished' && at > dayDeadline(play.day)) {
+    // (Une manche des archives, hors classement, n'a pas d'heure limite.)
+    if (
+      (play.state as PlayRow['state']) !== 'finished' &&
+      play.ranked &&
+      at > dayDeadline(play.day)
+    ) {
       // Journée terminée : les questions restantes comptent comme sans réponse.
       const { rows } = await tx.query<{ position: number; question_id: string }>(
         `SELECT d.position, d.question_id FROM daily_rounds d

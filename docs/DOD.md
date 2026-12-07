@@ -90,7 +90,11 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 | Duel : rare et rapide rapporte plus ; réponses et score de l'adversaire cachés jusqu'au dévoilement        | ✅   | `duel.test.ts`, `duels.integration.test.ts`                                                                       |
 | Duel robuste aux déconnexions : reprise au rechargement, partie menée à terme sans personne, abandon       | ✅   | `duels.integration.test.ts` (horloge simulée, filet `tick`), `e2e/duel.spec.ts`                                   |
 | Temps réel : session du jeu obligatoire, origine vérifiée, aucune action de jeu par le WebSocket           | ✅   | `duels.integration.test.ts` (connexions refusées, présence, vues poussées)                                        |
-| Archives, mode sans fin, PWA, portfolio                                                                    | ❌   | phase 7                                                                                                           |
+| Archives publiques après minuit : questions, anecdotes, réponses les plus données (jamais les rares)       | ✅   | `archives.integration.test.ts`, `e2e/archives.spec.ts`                                                            |
+| Manche des archives rejouée hors classement : sans heure limite, sans crédits ni effet sur la journée      | ✅   | `archives.integration.test.ts`, `e2e/archives.spec.ts`                                                            |
+| Mode sans fin : questions déjà parues, trois vies, record personnel, chrono du serveur                     | ✅   | `archives.integration.test.ts`, `e2e/archives.spec.ts`                                                            |
+| PWA installable : manifeste, icônes (dont maskable), service worker, page hors ligne, API jamais en cache  | ✅   | `e2e/archives.spec.ts` (manifeste, icônes, enregistrement du service worker)                                      |
+| PR du portfolio (cartes, collecteur, étude de cas, sitemap, sonde de statut)                               | ⏳   | préparée, à fusionner une fois STELLAR en ligne                                                                   |
 
 ### Fiabilité et exploitation
 
@@ -149,6 +153,9 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 - **Duels sur un seul serveur** : le temps réel suppose une seule instance du serveur de jeu (pas d'adaptateur
   Redis pour Socket.IO). Le déroulé lui-même ne dépend que de Postgres : une seconde instance ne fausserait aucun
   duel, mais ses pilotes ne seraient prévenus qu'au rechargement ou à la fin du compte à rebours affiché.
+- **Mode sans fin** : la rareté y est l'estimation de départ de la banque, pas celle des joueurs du jour d'origine.
+  Le record est personnel, sans classement. Le service worker ne garde que les fichiers statiques : sans réseau, on
+  ne peut pas jouer (le chrono et les réponses sont vérifiés par le serveur).
 - **Duel sur une manche déjà jouée** : la manche du duel est tirée au hasard parmi les trois du jour ; un pilote
   peut donc la connaître. Les deux pilotes sont logés à la même enseigne s'ils ont tous deux joué leur journée.
 - **Pas encore en ligne.** Rien n'a encore été exécuté sur le VPS : certificat Let's Encrypt, nginx de glsc.fr et
