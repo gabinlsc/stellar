@@ -81,9 +81,10 @@ export function EndlessScreen() {
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="endless-q">
-      <div className="card flex flex-wrap items-center gap-4 p-4" aria-label="Partie">
+      <div className="card flex flex-wrap items-center gap-4 p-4" role="group" aria-label="Partie">
         <p
           className="flex items-center gap-1"
+          role="img"
           aria-label={`${run.lives} vie${run.lives > 1 ? 's' : ''}`}
         >
           {Array.from({ length: ENDLESS_LIVES }, (_, i) => (

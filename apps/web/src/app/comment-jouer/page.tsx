@@ -125,6 +125,16 @@ export default function CommentJouer() {
         donne la victoire à l’autre. Les duels ne comptent pas pour le classement du jour et ne
         rapportent aucun crédit : c’est pour la gloire.
       </p>
+      <h2>Archives et mode sans fin</h2>
+      <p>
+        Après minuit, la partie de la veille entre dans les archives : ses questions, ses anecdotes
+        et les réponses les plus données. Les réponses rares, elles, restent secrètes. Chaque manche
+        des archives se rejoue hors classement, sans effet sur ta journée ni sur tes crédits.
+      </p>
+      <p>
+        Le mode sans fin enchaîne des questions des parties passées, tirées au hasard, tant qu’il te
+        reste des vies : trois en tout, une perdue à chaque question sans bonne réponse.
+      </p>
       <h2>Rien à gagner, rien à payer</h2>
       <p>{VIRTUAL_NOTICE}</p>
     </LegalPage>
