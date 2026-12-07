@@ -109,7 +109,7 @@ async function midnightPlayer(i, done) {
     const day = await p.req('GET', '/api/day');
     if (!day.ready) throw new Error('journée non prête');
     let v = await p.req('POST', '/api/play', { round: 1 });
-    for (let guard = 0; guard < 40 && !v.finished; guard++) {
+    for (let guard = 0; guard < 80 && !v.finished; guard++) {
       if (v.event) {
         await sleep(rand(500, 1500));
         v = await p.req('POST', `/api/play/${v.playId}/event`, {
@@ -121,7 +121,7 @@ async function midnightPlayer(i, done) {
           text: ANSWERS[Math.floor(Math.random() * ANSWERS.length)],
         });
         v = r.play;
-        if (r.verdict === 'refused') {
+        if ((r.result?.verdict ?? r.verdict) === 'refused') {
           await sleep(500);
           const pv = await p.req('POST', `/api/play/${v.playId}/pass`);
           v = pv.play ?? pv;
