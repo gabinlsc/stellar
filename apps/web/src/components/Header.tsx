@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Archive,
   BookOpen,
   CircleUserRound,
   Play,
@@ -67,6 +68,7 @@ export function Header() {
         {nav('/classement', 'Classement', Trophy)}
         {nav('/duel', 'Duel', Swords)}
         {nav('/hangar', 'Hangar', RocketIcon)}
+        {nav('/archives', 'Archives', Archive)}
         {nav('/comment-jouer', 'Comment jouer', BookOpen)}
         {user?.admin && nav('/admin', 'Administration', Shield)}
       </nav>

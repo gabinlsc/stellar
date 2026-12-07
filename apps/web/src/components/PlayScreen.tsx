@@ -203,7 +203,7 @@ function useCountdown(remainingMs: number | null, key: string) {
   return left;
 }
 
-function RoundScreen({
+export function RoundScreen({
   play,
   setPlay,
   onExit,
@@ -605,14 +605,15 @@ function Recap({
   const { me, refresh } = useStellar();
   const [news, setNews] = useState<ProgressView['news']>([]);
   useEffect(() => {
-    // Crédits, quêtes et succès gagnés pendant la manche.
+    // Crédits, quêtes et succès gagnés pendant la manche (jamais hors classement).
+    if (!play.ranked) return;
     fetchProgress()
       .then((p) => {
         setNews(p.news);
         void refresh();
       })
       .catch(() => undefined);
-  }, [refresh]);
+  }, [refresh, play.ranked]);
   const share = () => {
     const text = shareText(
       play.day,
@@ -662,9 +663,11 @@ function Recap({
             {play.eventResult === 'won' && ' · événement réussi'}
           </p>
           <p className="text-sm">
-            {play.final
-              ? 'Score définitif, recalculé avec toutes les réponses de la journée.'
-              : 'Estimation : la rareté de tes réponses est recalculée cette nuit avec celles de tous les joueurs du jour.'}
+            {!play.ranked
+              ? 'Hors classement : partie des archives, sans effet sur ta journée ni tes crédits.'
+              : play.final
+                ? 'Score définitif, recalculé avec toutes les réponses de la journée.'
+                : 'Estimation : la rareté de tes réponses est recalculée cette nuit avec celles de tous les joueurs du jour.'}
           </p>
         </div>
         {news.length > 0 && (
@@ -683,14 +686,18 @@ function Recap({
         )}
         <div className="flex flex-wrap gap-3">
           <button className="btn btn-banana" onClick={onExit}>
-            Retour aux manches
+            {play.ranked ? 'Retour aux manches' : 'Retour aux archives'}
           </button>
-          <button className="btn btn-sky" onClick={share}>
-            <Share2 className="h-5 w-5" strokeWidth={3} aria-hidden /> Partager
-          </button>
-          <Link className="btn" href="/hangar">
-            Hangar
-          </Link>
+          {play.ranked && (
+            <>
+              <button className="btn btn-sky" onClick={share}>
+                <Share2 className="h-5 w-5" strokeWidth={3} aria-hidden /> Partager
+              </button>
+              <Link className="btn" href="/hangar">
+                Hangar
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </section>

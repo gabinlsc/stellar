@@ -3,12 +3,16 @@ import type {
   AdminBatchPage,
   AdminOverview,
   AdminQuestion,
+  ArchiveDay,
+  ArchiveView,
   AttemptResponse,
   ChestResult,
   DayView,
   DuelAnswerResponse,
   DuelHistoryRow,
   DuelView,
+  EndlessAttempt,
+  EndlessView,
   LeaderboardView,
   LeagueView,
   Period,
@@ -144,3 +148,18 @@ export const answerDuel = (id: string, text: string) =>
   request<DuelAnswerResponse>('POST', `/duels/${id}/answer`, { text });
 export const passDuel = (id: string) => request<DuelView>('POST', `/duels/${id}/pass`);
 export const leaveDuel = (id: string) => request<DuelView>('POST', `/duels/${id}/leave`);
+
+// ---------- Archives, mode sans fin ----------
+
+export const fetchArchives = (before?: string) =>
+  request<ArchiveDay[]>('GET', `/archives${before ? `?before=${before}` : ''}`);
+export const fetchArchive = (day: string) => request<ArchiveView>('GET', `/archives/${day}`);
+export const playArchive = (day: string, round: number) =>
+  request<PlayView>('POST', '/archives/play', { day, round });
+export const startEndless = () => request<EndlessView>('POST', '/endless');
+export const fetchEndless = (id: string) => request<EndlessView>('GET', `/endless/${id}`);
+export const answerEndless = (id: string, text: string) =>
+  request<EndlessAttempt>('POST', `/endless/${id}/answer`, { text });
+export const passEndless = (id: string) => request<EndlessView>('POST', `/endless/${id}/pass`);
+export const nextEndless = (id: string) => request<EndlessView>('POST', `/endless/${id}/next`);
+export const stopEndless = (id: string) => request<EndlessView>('POST', `/endless/${id}/stop`);

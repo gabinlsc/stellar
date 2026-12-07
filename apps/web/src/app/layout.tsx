@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { ServiceWorker } from '@/components/ServiceWorker';
 import { Shell } from '@/components/Shell';
 import './globals.css';
 
@@ -8,6 +9,12 @@ export const metadata: Metadata = {
   title: 'STELLAR · glsc.fr',
   description:
     'Le jeu quotidien de culture générale de glsc.fr : plus ta réponse est rare, plus ta fusée va loin. Gratuit, sans publicité, sans compte.',
+  applicationName: 'STELLAR',
+  icons: {
+    icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }],
+    apple: '/icons/apple-touch-icon.png',
+  },
+  appleWebApp: { capable: true, title: 'STELLAR', statusBarStyle: 'black-translucent' },
   openGraph: {
     title: 'STELLAR · plus ta réponse est rare, plus tu vas loin',
     description:
@@ -30,6 +37,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="fr">
       <body>
         <Shell>{children}</Shell>
+        <ServiceWorker />
       </body>
     </html>
   );
