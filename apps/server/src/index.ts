@@ -10,7 +10,7 @@ import { importBank, readBank } from './bank/importer';
 
 async function main(): Promise<void> {
   const env = parseServerEnv(process.env);
-  const pool = createPool(env.DATABASE_URL);
+  const pool = createPool(env.DATABASE_URL, env.DB_POOL_MAX);
   await migrate(pool, (m) => console.log(`[db] ${m}`));
   const redis = createRedis(env.REDIS_URL, (m) => console.log(`[redis] ${m}`));
   const metrics = new Metrics();

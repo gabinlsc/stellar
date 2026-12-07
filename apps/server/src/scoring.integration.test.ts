@@ -157,6 +157,29 @@ describe.skipIf(!TEST_DB)('rareté, score, événements et recalcul de la nuit',
     expect(rows[0]!.final).toBe(false);
   });
 
+  it('appareil fusionné dans un profil qui a déjà joué : ses réponses sortent de la rareté du jour', async () => {
+    const c = client();
+    await c.device();
+    const v = await playRound(c, () => 'Hubble');
+    const live = async () =>
+      (
+        await pool.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM play_answers WHERE play_id = $1 AND live_day IS NOT NULL',
+          [v.playId],
+        )
+      ).rows[0]!.n;
+    expect(await live()).toBe(QUESTIONS_PER_ROUND);
+    // Le profil a déjà sa manche 1 classée : celle de l'appareil est déclassée à la fusion.
+    c.cookies.set('glsc_sid', glscSid(PIDS[0]!));
+    await c.get('/api/me');
+    const { rows } = await pool.query<{ ranked: boolean }>(
+      'SELECT ranked FROM plays WHERE id = $1',
+      [v.playId],
+    );
+    expect(rows[0]!.ranked).toBe(false);
+    expect(await live()).toBe(0);
+  });
+
   it('pas de recalcul tant que la journée n’est pas close', async () => {
     t = parisMidnight(DAY) + 23 * 3_600_000;
     expect(await services.scoring.tick(services.plays)).not.toContain(DAY);

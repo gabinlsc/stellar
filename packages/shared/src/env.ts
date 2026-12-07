@@ -33,6 +33,11 @@ export const serverEnvSchema = z.object({
 
   DATABASE_URL: url(['postgres', 'postgresql']),
   REDIS_URL: url(['redis', 'rediss']),
+  /**
+   * Connexions Postgres du serveur. 10 font attendre les requêtes à la ruée de minuit (test de charge,
+   * tools/load/run.mjs) ; 20 restent loin des 100 connexions par défaut de Postgres.
+   */
+  DB_POOL_MAX: z.coerce.number().int().min(2).max(90).default(20),
 
   /**
    * Secret maître, généré sur le serveur par deploy.sh. Des sous-clés en sont dérivées (HMAC avec une étiquette) :
