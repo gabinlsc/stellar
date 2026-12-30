@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AdminScreen } from '@/components/AdminScreen';
 
 export const metadata: Metadata = {
-  title: 'Administration · STELLAR',
+  title: 'Administration · Stellar',
   robots: { index: false, follow: false },
 };
 

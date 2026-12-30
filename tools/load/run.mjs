@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Test de charge de STELLAR : la ruée de minuit et des duels en temps réel.
+ * Test de charge de Stellar : la ruée de minuit et des duels en temps réel.
  *
  *   node tools/load/run.mjs [--players 2000] [--ramp 10] [--duelists 200] [--url http://127.0.0.1:3001]
  *

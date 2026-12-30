@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
 import { CONTACT_EMAIL, VIRTUAL_NOTICE } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Conditions d’utilisation · STELLAR' };
+export const metadata: Metadata = { title: 'Conditions d’utilisation · Stellar' };
 
 export default function Cgu() {
   return (
     <LegalPage title="Conditions d’utilisation" updated="6 décembre 2026">
       <h2>Le service</h2>
       <p>
-        STELLAR (https://stellar.glsc.fr) est un jeu quotidien de culture générale, gratuit, ouvert
+        Stellar (https://stellar.glsc.fr) est un jeu quotidien de culture générale, gratuit, ouvert
         à tous et aux contenus tous publics. On y joue sans compte ; un profil des jeux de glsc.fr
         permet en plus de synchroniser sa progression entre appareils et d’entrer dans les
         classements.

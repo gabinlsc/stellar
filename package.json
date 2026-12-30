@@ -2,7 +2,7 @@
   "name": "stellar",
   "private": true,
   "version": "0.0.0",
-  "description": "STELLAR — jeu quotidien de culture générale de glsc.fr : plus ta réponse est rare, plus tu vas loin",
+  "description": "Stellar — jeu quotidien de culture générale de glsc.fr : plus ta réponse est rare, plus tu vas loin",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"

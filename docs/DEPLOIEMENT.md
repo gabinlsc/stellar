@@ -1,4 +1,4 @@
-# Déployer STELLAR sur glsc.fr
+# Déployer Stellar sur glsc.fr
 
 Guide pas à pas, depuis **Git Bash** sur ton ordinateur jusqu’au jeu en ligne sur `https://stellar.glsc.fr`.
 Compte une demi-heure la première fois, dont une bonne partie d’attente (DNS, construction des images).
@@ -186,10 +186,10 @@ ainsi ont été corrigés (réglages `GUEST_SIGNUPS_PER_HOUR` et `DB_POOL_MAX` q
 **Pas répété** : l’obtention du certificat par `certbot` (il faut le vrai DNS), la récupération de la banque avec le
 jeton, le clonage depuis GitHub. Ce sont les points à surveiller au premier vrai déploiement.
 
-## Une fois STELLAR en ligne
+## Une fois Stellar en ligne
 
-1. **Portfolio** : fusionner la PR qui ajoute STELLAR à glsc.fr (cartes, collecteur des classements, étude de cas,
+1. **Portfolio** : fusionner la PR qui ajoute Stellar à glsc.fr (cartes, collecteur des classements, étude de cas,
    plan du site, sonde de statut). Pas avant : ses liens et la sonde pointeraient vers un site absent.
-2. **Déploiement automatique (facultatif)** : STELLAR peut rejoindre le déploiement automatique du portfolio
+2. **Déploiement automatique (facultatif)** : Stellar peut rejoindre le déploiement automatique du portfolio
    (webhook GitHub, liste autorisée de `glsc-deploy`, retour arrière automatique), comme les autres jeux. Ce n’est
    pas encore branché.

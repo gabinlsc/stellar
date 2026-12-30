@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ArchiveList } from '@/components/ArchiveScreens';
 
-export const metadata: Metadata = { title: 'Archives · STELLAR' };
+export const metadata: Metadata = { title: 'Archives · Stellar' };
 
 export default function Archives() {
   return (

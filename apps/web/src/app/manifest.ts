@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next';
 /** Application installable (PWA). Pas de notification push. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'STELLAR · Le jeu des réponses rares',
-    short_name: 'STELLAR',
+    name: 'Stellar · Le jeu des réponses rares',
+    short_name: 'Stellar',
     description:
       'Chaque jour, 21 questions de culture générale : trouve les réponses que personne ne donne et envoie ta fusée jusqu’à Voyager 1.',
     lang: 'fr',

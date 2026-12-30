@@ -185,7 +185,7 @@ describe('partage', () => {
       'https://stellar.glsc.fr',
     );
     expect(text.split('\n')).toEqual([
-      'STELLAR · 5 janv. · manche 2',
+      'Stellar · 5 janv. · manche 2',
       '🛰️📡⬛🕳️💫☄️🌌',
       expect.stringMatching(/^🚀 .+ km · Mars$/),
       'https://stellar.glsc.fr',

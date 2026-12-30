@@ -60,7 +60,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   return (await res.json()) as T;
 }
 
-/** Réponse de /me avec les sections de STELLAR (ajoutées au fil des phases). */
+/** Réponse de /me avec les sections de Stellar (ajoutées au fil des phases). */
 export type Me = MeResponse;
 
 export const fetchMe = () => request<Me>('GET', '/me');

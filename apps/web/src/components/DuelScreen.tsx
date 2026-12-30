@@ -313,7 +313,7 @@ function LiveDuel({
                 onClick={() => {
                   if (typeof navigator.share === 'function') {
                     navigator
-                      .share({ text: 'Un duel sur STELLAR ?', url: link })
+                      .share({ text: 'Un duel sur Stellar ?', url: link })
                       .catch(() => undefined);
                   } else {
                     navigator.clipboard

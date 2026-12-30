@@ -6,21 +6,21 @@ import './globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://stellar.glsc.fr'),
-  title: 'STELLAR · glsc.fr',
+  title: 'Stellar · glsc.fr',
   description:
     'Le jeu quotidien de culture générale de glsc.fr : plus ta réponse est rare, plus ta fusée va loin. Gratuit, sans publicité, sans compte.',
-  applicationName: 'STELLAR',
+  applicationName: 'Stellar',
   icons: {
     icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     apple: '/icons/apple-touch-icon.png',
   },
-  appleWebApp: { capable: true, title: 'STELLAR', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Stellar', statusBarStyle: 'black-translucent' },
   openGraph: {
-    title: 'STELLAR · plus ta réponse est rare, plus tu vas loin',
+    title: 'Stellar · plus ta réponse est rare, plus tu vas loin',
     description:
       'Sept questions par manche, trois manches par jour, une fusée à envoyer vers Voyager 1.',
     url: 'https://stellar.glsc.fr',
-    siteName: 'STELLAR',
+    siteName: 'Stellar',
     locale: 'fr_FR',
     type: 'website',
   },

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { EndlessScreen } from '@/components/EndlessScreen';
 
-export const metadata: Metadata = { title: 'Mode sans fin · STELLAR' };
+export const metadata: Metadata = { title: 'Mode sans fin · Stellar' };
 
 export default function SansFin() {
   return (

@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Design system « glsc.fr » (le même que CONQUEST et CASINO) adapté à l'espace : néo-brutalisme joyeux sur une nuit
+ * Design system « glsc.fr » (le même que Conquest et Casino) adapté à l'espace : néo-brutalisme joyeux sur une nuit
  * étoilée. Cartes crème à contours noirs épais, ombres dures décalées (jaune sur le ciel, noire dans les cartes, via
  * la variable --pop), pastels vifs ; titres en Fredoka, texte en Space Grotesk.
  */

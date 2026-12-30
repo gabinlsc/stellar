@@ -1,5 +1,5 @@
 /**
- * Le « jour » de STELLAR est celui de Paris : la partie du jour change à minuit, heure de Paris, changements d'heure
+ * Le « jour » de Stellar est celui de Paris : la partie du jour change à minuit, heure de Paris, changements d'heure
  * compris. Toutes les fonctions sont pures et ne dépendent que de l'instant donné (jamais de l'horloge de la machine ni
  * de son fuseau), pour que les tests puissent rejouer n'importe quelle date.
  */

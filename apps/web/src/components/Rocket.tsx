@@ -1,7 +1,7 @@
 import { skinById } from '@stellar/shared';
 
 /**
- * Vaisseau de STELLAR (dessin original, contours épais façon glsc.fr), aux couleurs de l'apparence choisie.
+ * Vaisseau de Stellar (dessin original, contours épais façon glsc.fr), aux couleurs de l'apparence choisie.
  * Décoratif : masqué aux lecteurs d'écran.
  */
 export function Rocket({

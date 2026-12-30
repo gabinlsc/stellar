@@ -3,7 +3,7 @@
  * source, pour qu'ils ne divergent jamais. Vérifiés par les e2e.
  */
 export const VIRTUAL_NOTICE =
-  'STELLAR est gratuit, sans publicité ni achat. Les crédits et les apparences de vaisseau sont 100 % virtuels : ' +
+  'Stellar est gratuit, sans publicité ni achat. Les crédits et les apparences de vaisseau sont 100 % virtuels : ' +
   'ils ne s’achètent pas, ne se vendent pas, ne s’échangent pas et n’ont aucune valeur. Aucun lot ni prix réel : ' +
   'ce n’est ni un jeu-concours ni une loterie.';
 

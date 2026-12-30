@@ -1,4 +1,4 @@
-# Definition of Done — STELLAR
+# Definition of Done — Stellar
 
 Deux niveaux :
 
@@ -6,7 +6,7 @@ Deux niveaux :
 2. **Le produit** est évalué contre la liste B. Chaque point indique son état et la preuve qui le justifie.
    ✅ fait et vérifié · ⚠️ fait en partie ou pas encore vérifié en conditions réelles · ❌ pas fait.
 
-Ce document reprend celui de CASINO et l'adapte à un jeu quotidien de culture générale : règles exactes, scores qui
+Ce document reprend celui de Casino et l'adapte à un jeu quotidien de culture générale : règles exactes, scores qui
 se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 
 ## A. Pour chaque PR
@@ -94,7 +94,7 @@ se recalculent à l'identique, aucune réponse qui fuit avant l'heure.
 | Manche des archives rejouée hors classement : sans heure limite, sans crédits ni effet sur la journée      | ✅   | `archives.integration.test.ts`, `e2e/archives.spec.ts`                                                                           |
 | Mode sans fin : questions déjà parues, trois vies, record personnel, chrono du serveur                     | ✅   | `archives.integration.test.ts`, `e2e/archives.spec.ts`                                                                           |
 | PWA installable : manifeste, icônes (dont maskable), service worker, page hors ligne, API jamais en cache  | ✅   | `e2e/archives.spec.ts` (manifeste, icônes, enregistrement du service worker)                                                     |
-| PR du portfolio (cartes, collecteur, étude de cas, sitemap, sonde de statut)                               | ⏳   | préparée, à fusionner une fois STELLAR en ligne                                                                                  |
+| PR du portfolio (cartes, collecteur, étude de cas, sitemap, sonde de statut)                               | ⏳   | préparée, à fusionner une fois Stellar en ligne                                                                                  |
 
 ### Fiabilité et exploitation
 

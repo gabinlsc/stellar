@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LegalPage } from '@/components/LegalPage';
 import { VIRTUAL_NOTICE } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Comment jouer · STELLAR' };
+export const metadata: Metadata = { title: 'Comment jouer · Stellar' };
 
 /** Règles complètes. Les chiffres (paliers, bonus, distances) sont ajoutés avec chaque phase et testés. */
 export default function CommentJouer() {
