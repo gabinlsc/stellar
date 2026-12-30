@@ -2,7 +2,6 @@
 
 import type { LeaderboardView, LeagueView, Period, SeasonView } from '@stellar/shared';
 import { PERIODS, formatKm, scoreToKm } from '@stellar/shared';
-import { Copy, LogOut, Plus, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   createLeague,
@@ -65,26 +64,21 @@ export function LeaderboardScreen() {
   useEffect(loadLeagues, [loadLeagues]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="card flex flex-col gap-4 p-5" aria-labelledby="board">
+    <>
+      <section className="stack" aria-labelledby="board">
         <h2 id="board" className="sr-only">
           Tableau
         </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Période" className="flex gap-2">
+        <div className="row">
+          <div role="group" aria-label="Période" className="switch">
             {PERIODS.map((p) => (
-              <button
-                key={p}
-                className={`btn !min-h-10 !py-1 ${period === p ? 'btn-banana' : ''}`}
-                aria-pressed={period === p}
-                onClick={() => setPeriod(p)}
-              >
+              <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
                 {PERIOD_LABEL[p]}
               </button>
             ))}
           </div>
           {leagues.length > 0 && (
-            <label className="flex items-center gap-2 font-bold">
+            <label className="league-pick">
               Ligue
               <select className="field" value={league} onChange={(e) => setLeague(e.target.value)}>
                 <option value="">Tout le monde</option>
@@ -98,36 +92,31 @@ export function LeaderboardScreen() {
           )}
         </div>
         {!board ? (
-          <div className="h-48 animate-pulse rounded-xl bg-white" aria-busy="true" />
+          <p aria-busy="true">Calcul des distances…</p>
         ) : (
           <>
-            <p className="text-sm">
+            <p>
               {board.from === board.to
                 ? `Le ${dateFr(board.from)}`
                 : `Du ${dateFr(board.from)} au ${dateFr(board.to)}`}
-              {' · '}
-              {board.players} joueur{board.players > 1 ? 's' : ''}
-              {board.league ? ` · ligue ${board.league.name}` : ''}
+              , {board.players} joueur{board.players > 1 ? 's' : ''}
+              {board.league ? `, ligue ${board.league.name}` : ''}.
               {board.final
                 ? ''
-                : ' · Estimation : les scores sont recalculés chaque nuit selon les réponses de tout le monde.'}
+                : ' C’est une estimation : les scores sont recalculés chaque nuit selon les réponses de tout le monde.'}
             </p>
             {board.top.length === 0 ? (
-              <p>Personne n’est encore classé sur cette période.</p>
+              <p className="sheet">Personne n’est encore classé sur cette période.</p>
             ) : (
-              <table className="w-full border-collapse text-left">
+              <table className="sheet board">
                 <thead>
-                  <tr className="border-b-3 border-ink">
-                    <th scope="col" className="py-2 pr-2">
-                      Rang
-                    </th>
-                    <th scope="col" className="py-2 pr-2">
-                      Pilote
-                    </th>
-                    <th scope="col" className="py-2 pr-2 text-right">
+                  <tr>
+                    <th scope="col">Rang</th>
+                    <th scope="col">Pilote</th>
+                    <th scope="col" className="num">
                       Score
                     </th>
-                    <th scope="col" className="hidden py-2 text-right sm:table-cell">
+                    <th scope="col" className="num wide">
                       Distance
                     </th>
                   </tr>
@@ -139,9 +128,7 @@ export function LeaderboardScreen() {
                   {board.me && !board.top.some((r) => r.me) && (
                     <>
                       <tr aria-hidden>
-                        <td colSpan={4} className="py-1 text-center">
-                          …
-                        </td>
+                        <td colSpan={4}>…</td>
                       </tr>
                       <Row row={board.me} period={period} />
                     </>
@@ -152,33 +139,38 @@ export function LeaderboardScreen() {
           </>
         )}
         {me?.user && !isProfile && (
-          <p className="rounded-xl border-3 border-ink bg-peach p-3 text-sm">
-            Seuls les profils glsc.fr apparaissent au classement. Connecte ton profil depuis la page
-            Profil pour y figurer et rejoindre des ligues.
+          <p>
+            Seuls les profils glsc.fr apparaissent au classement.
+            {me.glsc && (
+              <>
+                {' '}
+                <a href={me.glsc.profileUrl}>Connecter mon profil</a>
+              </>
+            )}
           </p>
         )}
       </section>
 
       {isProfile && <Leagues leagues={leagues} reload={loadLeagues} onPick={setLeague} />}
 
-      <section className="card flex flex-col gap-3 p-5" aria-labelledby="seasons">
-        <h2 id="seasons" className="text-2xl">
-          Saisons passées
-        </h2>
-        <p className="text-sm">
-          Une saison dure un mois : le meilleur cumul l’emporte, pour la gloire.
+      <section className="stack" aria-labelledby="seasons">
+        <h2 id="seasons">Saisons passées</h2>
+        <p>
+          {seasons.length === 0
+            ? 'La première saison est en cours. Elle dure un mois, et le meilleur cumul l’emporte.'
+            : 'Une saison dure un mois : le meilleur cumul l’emporte, pour la gloire.'}
         </p>
-        {seasons.length === 0 ? (
-          <p>La première saison est en cours.</p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+        {seasons.length > 0 && (
+          <ul className="seasons">
             {seasons.map((s) => (
-              <li key={s.month} className="rounded-xl border-3 border-ink bg-white p-3">
-                <h3 className="text-lg capitalize">{monthFr(s.month)}</h3>
-                <ol>
+              <li key={s.month} className="sheet">
+                <h3>{monthFr(s.month)}</h3>
+                <ol className="lines">
                   {s.podium.map((p) => (
                     <li key={p.rank}>
-                      {['🥇', '🥈', '🥉'][p.rank - 1] ?? `${p.rank}.`} {p.name} · {p.score}
+                      <span className="who">{p.rank === 1 ? '1er' : `${p.rank}e`}</span>
+                      <strong className="grow">{p.name}</strong>
+                      <span className="num">{p.score}</span>
                     </li>
                   ))}
                 </ol>
@@ -187,27 +179,25 @@ export function LeaderboardScreen() {
           </ul>
         )}
       </section>
-    </div>
+    </>
   );
 }
 
 function Row({ row, period }: { row: LeaderboardView['top'][number]; period: Period }) {
   return (
-    <tr className={`border-b border-ink/20 ${row.me ? 'bg-banana font-bold' : ''}`}>
-      <td className="py-2 pr-2 tabular-nums">{row.rank}</td>
-      <td className="py-2 pr-2">
+    <tr data-me={row.me}>
+      <td className="num-left">{row.rank}</td>
+      <td>
         {row.name}
         {row.me && <span className="sr-only"> (toi)</span>}
         {period !== 'day' && (
-          <span className="block text-xs font-normal">
+          <span className="days-played">
             {row.days} jour{row.days > 1 ? 's' : ''}
           </span>
         )}
       </td>
-      <td className="py-2 pr-2 text-right tabular-nums">{row.score}</td>
-      <td className="hidden py-2 text-right sm:table-cell">
-        {period === 'day' ? formatKm(scoreToKm(row.score)) : '–'}
-      </td>
+      <td className="num">{row.score}</td>
+      <td className="num wide">{period === 'day' ? formatKm(scoreToKm(row.score)) : ''}</td>
     </tr>
   );
 }
@@ -236,34 +226,24 @@ function Leagues({
   };
 
   return (
-    <section className="card flex flex-col gap-4 p-5" aria-labelledby="leagues">
-      <h2 id="leagues" className="text-2xl">
-        Mes ligues
-      </h2>
-      <p className="text-sm">
-        Une ligue privée, c’est un classement entre amis. Partage son code à 6 caractères pour les
-        inviter.
+    <section className="stack" aria-labelledby="leagues">
+      <h2 id="leagues">Mes ligues</h2>
+      <p>
+        Une ligue, c’est un classement entre amis. Partage son code à 6 caractères pour les inviter.
       </p>
       {leagues.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="sheet lines">
           {leagues.map((l) => (
-            <li
-              key={l.code}
-              className="flex flex-wrap items-center gap-3 rounded-xl border-3 border-ink bg-white p-3"
-            >
-              <Users className="h-5 w-5" strokeWidth={3} aria-hidden />
-              <button
-                className="flex-1 text-left font-bold underline"
-                onClick={() => onPick(l.code)}
-              >
+            <li key={l.code}>
+              <button className="link grow" onClick={() => onPick(l.code)}>
                 {l.name}
               </button>
-              <span className="text-sm">
+              <span className="muted">
                 {l.members} membre{l.members > 1 ? 's' : ''}
               </span>
-              <code className="rounded bg-cream px-2 py-1 font-bold tracking-widest">{l.code}</code>
+              <code className="code">{l.code}</code>
               <button
-                className="btn !min-h-9 !py-1 text-sm"
+                className="btn"
                 onClick={() => {
                   navigator.clipboard
                     .writeText(l.code)
@@ -271,11 +251,10 @@ function Leagues({
                     .catch(() => toast(`Code : ${l.code}`));
                 }}
               >
-                <Copy className="h-4 w-4" strokeWidth={3} aria-hidden />
-                <span className="sr-only">Copier le code de {l.name}</span>
+                Copier<span className="sr-only"> le code de {l.name}</span>
               </button>
               <button
-                className="btn !min-h-9 !py-1 text-sm"
+                className="btn"
                 disabled={busy}
                 onClick={run(async () => {
                   await leaveLeague(l.code);
@@ -283,62 +262,59 @@ function Leagues({
                   toast(`Tu as quitté ${l.name}`);
                 })}
               >
-                <LogOut className="h-4 w-4" strokeWidth={3} aria-hidden />
-                <span className="sr-only">Quitter {l.name}</span>
+                Quitter<span className="sr-only"> {l.name}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="two">
         <form
-          className="flex flex-col gap-2"
+          className="inline-form"
           onSubmit={run(async () => {
             const l = await createLeague(name);
             setName('');
             toast(`Ligue créée : code ${l.code}`);
           })}
         >
-          <label htmlFor="league-name" className="font-bold">
+          <label>
             Créer une ligue
+            <input
+              className="field"
+              value={name}
+              maxLength={24}
+              minLength={3}
+              required
+              placeholder="Nom de la ligue"
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
-          <input
-            id="league-name"
-            className="field"
-            value={name}
-            maxLength={24}
-            minLength={3}
-            required
-            placeholder="Nom de la ligue"
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button className="btn btn-mint self-start" disabled={busy}>
-            <Plus className="h-5 w-5" strokeWidth={3} aria-hidden /> Créer
+          <button className="btn" disabled={busy}>
+            Créer
           </button>
         </form>
         <form
-          className="flex flex-col gap-2"
+          className="inline-form"
           onSubmit={run(async () => {
             const l = await joinLeague(code);
             setCode('');
             toast(`Bienvenue dans ${l.name}`);
           })}
         >
-          <label htmlFor="league-code" className="font-bold">
+          <label>
             Rejoindre avec un code
+            <input
+              className="field code-field"
+              value={code}
+              maxLength={6}
+              minLength={6}
+              required
+              autoComplete="off"
+              placeholder="ABC123"
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
           </label>
-          <input
-            id="league-code"
-            className="field uppercase tracking-widest"
-            value={code}
-            maxLength={6}
-            minLength={6}
-            required
-            autoComplete="off"
-            placeholder="ABC123"
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-          />
-          <button className="btn btn-sky self-start" disabled={busy}>
+          <button className="btn" disabled={busy}>
             Rejoindre
           </button>
         </form>

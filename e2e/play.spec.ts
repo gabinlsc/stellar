@@ -15,7 +15,7 @@ test('une manche complète : bonne réponse, refus sans pénalité, passer, bila
   await page.getByRole('button', { name: 'Décoller la manche 1' }).click();
 
   // Question 1 : la question s'affiche avec son chrono ; aucune réponse n'est dans la page.
-  await expect(page.getByText('Manche 1 · Question 1 sur 7')).toBeVisible();
+  await expect(page.getByText('Manche 1, question 1 sur 7')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: /\[Test\] Cite un mot de l’espace/ }),
   ).toBeVisible();
@@ -38,7 +38,7 @@ test('une manche complète : bonne réponse, refus sans pénalité, passer, bila
 
   // Question 2 : bonne réponse ; questions 3 à 7 : passées.
   await page.getByRole('button', { name: 'Question suivante' }).click();
-  await expect(page.getByText('Manche 1 · Question 2 sur 7')).toBeVisible();
+  await expect(page.getByText('Manche 1, question 2 sur 7')).toBeVisible();
   await page.getByRole('textbox', { name: 'Ta réponse' }).fill(rare);
   await page.getByRole('textbox', { name: 'Ta réponse' }).press('Enter');
   await expect(page.getByRole('heading', { name: new RegExp(`^${rare}`) })).toContainText(
@@ -51,12 +51,12 @@ test('une manche complète : bonne réponse, refus sans pénalité, passer, bila
   await expect(page.getByText(/Événement : .+ !/)).toBeVisible();
   expect(await audit(page)).toEqual([]);
   await expectNoHorizontalScroll(page);
-  await page.locator('section[aria-labelledby="event"] .grid button').first().click();
+  await page.locator('section[aria-labelledby="event"] .choices button').first().click();
   await expect(page.getByText('Événement réussi : ta fusée prend un bon élan !')).toBeVisible();
 
   for (let n = 3; n <= 7; n++) {
     await page.getByRole('button', { name: 'Question suivante' }).click();
-    await expect(page.getByText(`Manche 1 · Question ${n} sur 7`)).toBeVisible();
+    await expect(page.getByText(`Manche 1, question ${n} sur 7`)).toBeVisible();
     await page.getByRole('button', { name: 'Passer' }).click();
     if (n < 7) await expect(page.getByRole('heading', { name: 'Pas de réponse' })).toBeVisible();
   }
@@ -94,5 +94,5 @@ test('reprise : une manche quittée en cours reprend là où elle en était', as
   await page.getByRole('button', { name: 'Reprendre la manche 1' }).click();
   await expect(page.getByRole('heading', { name: /^Saturne/ })).toBeVisible();
   await page.getByRole('button', { name: 'Question suivante' }).click();
-  await expect(page.getByText('Manche 1 · Question 2 sur 7')).toBeVisible();
+  await expect(page.getByText('Manche 1, question 2 sur 7')).toBeVisible();
 });

@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 /** Application installable (PWA). Pas de notification push. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Stellar · Le jeu des réponses rares',
+    name: 'Stellar · glsc.fr',
     short_name: 'Stellar',
     description:
       'Chaque jour, 21 questions de culture générale : trouve les réponses que personne ne donne et envoie ta fusée jusqu’à Voyager 1.',
@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#141033',
-    theme_color: '#141033',
+    background_color: '#86c2b8',
+    theme_color: '#86c2b8',
     categories: ['games', 'education'],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

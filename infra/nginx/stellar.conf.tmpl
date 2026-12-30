@@ -86,5 +86,17 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Site arrêté ou en cours de redémarrage : une page claire plutôt que celle de nginx.
+        error_page 502 503 504 @panne;
+    }
+
+    # Page autonome (rien à charger) ; elle se recharge seule toutes les 20 secondes.
+    location @panne {
+        default_type "text/html; charset=utf-8";
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After 20 always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        return 503 '<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width"><meta http-equiv=refresh content=20><title>Stellar redémarre</title><style>body{margin:0;background:#86c2b8;color:#16213f;font:18px/1.5 Onest,system-ui,sans-serif}svg{display:block;width:calc(100% - 32px);height:300px;margin:16px auto 0;border-radius:44px 44px 20px 20px}main{max-width:680px;margin:auto;padding:28px 20px}h1{margin:0;font-size:clamp(2rem,7vw,3.4rem);line-height:1.05;letter-spacing:-.04em}a{color:inherit;display:inline-block;padding:10px 0}</style><svg viewBox="260 20 300 280" preserveAspectRatio="xMidYMax" aria-hidden=true><path fill="#2C5F85" d="M-1000-400h2800v700h-2800z"/><path fill="#3F6E48" d="M-1000 290q1400-70 2800 0v10h-2800z"/><path fill="none" stroke="#D9553B" stroke-width="6" d="M430 246V60h32v186M430 60l32 38-32 38 32 38-32 38 32 34M430 98h32M430 136h32M430 174h32M430 212h32M430 76h-38v30"/><path fill="#25352B" d="M330 246h154v16H330z"/><g transform="translate(340 110) scale(1.4)"><path fill="#8FD3FF" d="M17 46 4 70v14l17-10zM47 46l13 24v14L43 74z"/><path fill="#FFFDF0" d="M32 2c12 12 17 28 17 45 0 13-3 23-7 30H22c-4-7-7-17-7-30C15 30 20 14 32 2z"/><path fill="#8FD3FF" d="M32 2c6 6 10.500 13 13.300 21H18.700C21.500 15 26 8 32 2zM30 60h4v24h-4z"/><circle cx="32" cy="41" r="8" fill="#C3A6FF"/></g></svg><main><h1>Stellar redémarre</h1><p>Le jeu ne répond pas pour l’instant. Ta progression est gardée. Cette page se recharge toute seule.</p><p><a href="https://games.glsc.fr">Salle de jeux</a></main>';
     }
 }

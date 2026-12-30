@@ -11,7 +11,7 @@ rattrape Voyager 1.
 
 ## Stack
 
-Next.js (App Router) · Tailwind · Fastify · Socket.IO · PostgreSQL · Redis · Docker Compose · nginx ou Caddy.
+Next.js (App Router) · Fastify · Socket.IO · PostgreSQL · Redis · Docker Compose · nginx ou Caddy.
 
 ```
 apps/web         Site Next.js (affiche, ne juge jamais une réponse, ne reçoit jamais la liste des réponses)

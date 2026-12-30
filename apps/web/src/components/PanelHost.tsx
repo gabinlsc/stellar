@@ -5,7 +5,7 @@ import { closePanel, usePanel, type PanelName } from '@/lib/panels';
 import { AccountPanel } from './AccountPanel';
 import { Modal } from './Modal';
 
-const PANELS: Record<PanelName, { title: string; tone?: string; body: () => React.ReactNode }> = {
+const PANELS: Record<PanelName, { title: string; body: () => React.ReactNode }> = {
   account: { title: 'Mon carnet de bord', body: () => <AccountPanel /> },
 };
 
@@ -22,7 +22,7 @@ export function PanelHost() {
   if (!open) return null;
   const p = PANELS[open];
   return (
-    <Modal key={open} title={p.title} tone={p.tone} onClose={closePanel}>
+    <Modal key={open} title={p.title} onClose={closePanel}>
       {p.body()}
     </Modal>
   );

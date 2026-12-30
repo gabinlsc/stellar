@@ -1,26 +1,9 @@
 'use client';
 
 import type { DuelHistoryRow, DuelPick, DuelView } from '@stellar/shared';
-import {
-  DUEL_QUESTIONS,
-  MAX_ANSWER_LENGTH,
-  MIN_ATTEMPT_GAP_MS,
-  QUESTION_MS,
-} from '@stellar/shared';
-import {
-  Check,
-  Copy,
-  Dices,
-  LogOut,
-  Share2,
-  SkipForward,
-  Swords,
-  Timer,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { DUEL_QUESTIONS } from '@stellar/shared';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ApiError,
   answerDuel,
@@ -33,24 +16,16 @@ import {
   passDuel,
   randomDuel,
 } from '@/lib/api';
+import { useCountdown } from '@/lib/countdown';
 import { SITE_URL } from '@/lib/legal';
 import { useDuelFeed } from '@/lib/realtime';
-import { themeLabel } from '@/lib/themes';
 import { toast, toastError } from '@/lib/toast';
+import { Rarity } from './Instruments';
+import { QuestionConsole } from './QuestionConsole';
+import { Rocket } from './Rocket';
 import { useStellar } from './StellarProvider';
-import { TierBadge } from './TierBadge';
-
-/** Compte à rebours local, recalé à chaque vue reçue du serveur. */
-function useLeft(ms: number, key: string): number {
-  const [left, setLeft] = useState(ms);
-  useEffect(() => {
-    const start = performance.now();
-    setLeft(ms);
-    const t = setInterval(() => setLeft(Math.max(0, ms - (performance.now() - start))), 100);
-    return () => clearInterval(t);
-  }, [ms, key]);
-  return left;
-}
+import { shipOf } from '@/lib/ship';
+import { Deck, Sky, Warming, Windshield } from './Windshield';
 
 /** Duels 1 contre 1 en temps réel (profils glsc.fr). */
 export function DuelScreen() {
@@ -91,52 +66,45 @@ export function DuelScreen() {
       .finally(() => setBusy(false));
   };
 
-  if (!me) return <div className="card h-64 animate-pulse" aria-busy="true" />;
+  if (!me) return <Warming />;
   if (!isProfile) {
     return (
-      <section className="card flex flex-col gap-3 p-5">
-        <h2 className="text-2xl">Réservé aux profils glsc.fr</h2>
+      <Deck title="Duel" zone="saturne">
+        <h2>Réservé aux profils glsc.fr</h2>
         <p>
-          En duel, ton adversaire voit ton pseudo : les duels demandent un profil glsc.fr.
-          Connecte-toi sur glsc.fr, puis reviens ici.
+          Ton adversaire voit ton pseudo : il te faut donc un profil. Connecte-toi sur glsc.fr, puis
+          reviens ici.
         </p>
         {me.glsc && (
-          <a className="btn btn-banana self-start" href={me.glsc.profileUrl}>
+          <a className="btn btn-go" href={me.glsc.profileUrl}>
             Mon profil glsc.fr
           </a>
         )}
-      </section>
+      </Deck>
     );
   }
-  if (!loaded) return <div className="card h-64 animate-pulse" aria-busy="true" />;
+  if (!loaded) return <Warming />;
 
   const live =
     duel && (duel.status === 'waiting' || duel.status === 'asking' || duel.status === 'reveal');
+  const link = (
+    <p className="muted" role="status">
+      {connected ? 'Temps réel connecté' : 'Connexion au temps réel…'}
+    </p>
+  );
+  if (duel && live)
+    return <LiveDuel duel={duel} setDuel={setDuel} busy={busy} act={act} link={link} />;
+  if (duel?.status === 'finished') return <Final duel={duel} onBack={() => setDuel(null)} />;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="flex items-center gap-2 text-sm" role="status">
-        {connected ? (
-          <Wifi className="h-4 w-4" strokeWidth={3} aria-hidden />
-        ) : (
-          <WifiOff className="h-4 w-4" strokeWidth={3} aria-hidden />
-        )}
-        {connected ? 'Temps réel connecté' : 'Connexion au temps réel…'}
-      </p>
-      {duel && live ? (
-        <LiveDuel duel={duel} setDuel={setDuel} busy={busy} act={act} />
-      ) : duel?.status === 'finished' ? (
-        <Final duel={duel} onBack={() => setDuel(null)} />
-      ) : (
-        <Lobby
-          code={code}
-          busy={busy}
-          onInvite={() => act(inviteDuel)}
-          onRandom={() => act(randomDuel)}
-          onJoin={() => act(() => joinDuel(code!))}
-          cancelled={duel?.status === 'cancelled'}
-        />
-      )}
-    </div>
+    <Lobby
+      code={code}
+      busy={busy}
+      onInvite={() => act(inviteDuel)}
+      onRandom={() => act(randomDuel)}
+      onJoin={() => act(() => joinDuel(code!))}
+      cancelled={duel?.status === 'cancelled'}
+      link={link}
+    />
   );
 }
 
@@ -147,6 +115,7 @@ function Lobby({
   onInvite,
   onRandom,
   onJoin,
+  link,
 }: {
   code: string | null;
   busy: boolean;
@@ -154,96 +123,104 @@ function Lobby({
   onInvite: () => void;
   onRandom: () => void;
   onJoin: () => void;
+  link: ReactNode;
 }) {
   const [history, setHistory] = useState<DuelHistoryRow[]>([]);
   useEffect(() => {
     fetchDuelHistory().then(setHistory).catch(toastError);
   }, []);
   return (
-    <>
+    <Deck
+      title="Duel"
+      intro="Sept questions à deux, en même temps. Rare et rapide rapporte plus."
+      zone="saturne"
+    >
       {cancelled && (
-        <p className="card bg-peach p-4 font-bold" role="status">
-          Duel annulé : personne n’est venu à temps.
+        <p role="status">
+          <strong>Duel annulé : personne n’est venu à temps.</strong>
         </p>
       )}
       {code && (
-        <section className="card flex flex-col gap-3 bg-banana p-5" aria-labelledby="invited">
-          <h2 id="invited" className="text-2xl">
-            On te défie !
-          </h2>
-          <p>
-            Accepte, et le duel démarre aussitôt : une manche du jour, 7 questions, en même temps.
-          </p>
-          <button className="btn btn-mint self-start" disabled={busy} onClick={onJoin}>
-            <Swords className="h-5 w-5" strokeWidth={3} aria-hidden /> Accepter le défi
+        <section className="stack" aria-labelledby="invited">
+          <h2 id="invited">On te défie !</h2>
+          <p>Accepte, et le duel démarre aussitôt.</p>
+          <button className="btn btn-go btn-big" disabled={busy} onClick={onJoin}>
+            Accepter le défi
           </button>
         </section>
       )}
-      <section className="card flex flex-col gap-4 p-5" aria-labelledby="new-duel">
-        <h2 id="new-duel" className="text-2xl">
-          Nouveau duel
-        </h2>
-        <p>
-          Une manche du jour rejouée à deux, en même temps. Une réponse rare et rapide rapporte
-          plus. Ce duel ne compte pas pour le classement du jour, et il n’y a rien à parier.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <button className="btn btn-banana" disabled={busy} onClick={onInvite}>
-            <Swords className="h-5 w-5" strokeWidth={3} aria-hidden /> Défier un ami
-          </button>
-          <button className="btn btn-sky" disabled={busy} onClick={onRandom}>
-            <Dices className="h-5 w-5" strokeWidth={3} aria-hidden /> Adversaire au hasard
-          </button>
-        </div>
-      </section>
+      <div className="row">
+        <button
+          className={`btn ${code ? '' : 'btn-go btn-big'}`}
+          disabled={busy}
+          onClick={onInvite}
+        >
+          Défier un ami
+        </button>
+        <button className="btn" disabled={busy} onClick={onRandom}>
+          Adversaire au hasard
+        </button>
+      </div>
+      <p>Le duel rejoue une manche du jour. Il ne compte pas pour le classement.</p>
+      {link}
       {history.length > 0 && (
-        <section className="card flex flex-col gap-3 p-5" aria-labelledby="past">
-          <h2 id="past" className="text-2xl">
-            Mes derniers duels
-          </h2>
-          <ul className="flex flex-col gap-2">
+        <section className="stack" aria-labelledby="past">
+          <h2 id="past">Mes derniers duels</h2>
+          <ul className="sheet lines">
             {history.map((h) => (
-              <li
-                key={h.id}
-                className="flex flex-wrap items-center gap-3 rounded-xl border-3 border-ink bg-white p-3"
-              >
-                <span className="font-bold">
+              <li key={h.id}>
+                <strong>
                   {h.result === 'won' ? 'Victoire' : h.result === 'lost' ? 'Défaite' : 'Égalité'}
-                </span>
-                <span className="flex-1">contre {h.opponent}</span>
-                <span className="tabular-nums">
-                  {h.mine} – {h.theirs}
+                </strong>
+                <span className="grow">contre {h.opponent}</span>
+                <span className="num">
+                  {h.mine} à {h.theirs}
                 </span>
               </li>
             ))}
           </ul>
         </section>
       )}
-    </>
+    </Deck>
   );
 }
 
-function Scoreboard({ duel }: { duel: DuelView }) {
-  const side = (s: DuelView['me'] | null, mine: boolean) => (
-    <div
-      className={`flex flex-1 flex-col gap-1 rounded-xl border-3 border-ink p-3 text-ink shadow-pop-sm ${mine ? 'bg-banana' : 'bg-white'}`}
-    >
-      <p className="font-bold">
-        {s ? s.name : 'En attente…'}
-        {mine && <span className="sr-only"> (toi)</span>}
+/** La course, vue du pare-brise : deux vaisseaux, le plus avancé mène. */
+function Race({ duel }: { duel: DuelView }) {
+  const { me } = useStellar();
+  const lead = Math.max(duel.me.score, duel.opponent?.score ?? 0, 1200);
+  const lane = (s: DuelView['me'] | null, mine: boolean) => (
+    <div className="lane">
+      <p>
+        <strong>
+          {s ? s.name : 'En attente…'}
+          {mine && <span className="sr-only"> (toi)</span>}
+        </strong>
+        <span className="lane-score">{s?.score ?? 0}</span>
       </p>
-      <p className="font-display text-2xl font-bold tabular-nums">{s?.score ?? 0}</p>
-      {s && duel.status === 'asking' && duel.question && (
-        <p className="text-sm">{s.done ? 'A terminé la question' : 'Réfléchit…'}</p>
-      )}
-      {s && !mine && !s.online && <p className="text-sm">Déconnecté pour l’instant</p>}
+      <div className="lane-track" aria-hidden>
+        <div className="ship" style={{ left: `${((s?.score ?? 0) / lead) * 100}%` }}>
+          <Rocket skin={mine ? shipOf(me).skin : 'ciel'} flying />
+        </div>
+      </div>
+      <p className="lane-state">
+        {s && !mine && !s.online
+          ? 'Déconnecté pour l’instant'
+          : s && duel.status === 'asking' && duel.question
+            ? s.done
+              ? 'A terminé la question'
+              : 'Réfléchit…'
+            : ''}
+      </p>
     </div>
   );
   return (
-    <div className="flex gap-3" aria-label="Scores">
-      {side(duel.me, true)}
-      {side(duel.opponent, false)}
-    </div>
+    <Windshield zone="geo" size="play" cat={false} sky={<Sky zone="geo" empty />}>
+      <div className="race" role="group" aria-label="Scores">
+        {lane(duel.me, true)}
+        {lane(duel.opponent, false)}
+      </div>
+    </Windshield>
   );
 }
 
@@ -252,16 +229,18 @@ function LiveDuel({
   setDuel,
   busy,
   act,
+  link,
 }: {
   duel: DuelView;
   setDuel: (d: DuelView) => void;
   busy: boolean;
+  link: ReactNode;
   act: (fn: () => Promise<DuelView | null>) => void;
 }) {
   const key = `${duel.id}:${duel.status}:${duel.position}`;
   const phaseMs =
     duel.status === 'asking' && duel.startsInMs > 0 ? duel.startsInMs : duel.remainingMs;
-  const left = useLeft(phaseMs, `${key}:${duel.startsInMs > 0}:${phaseMs}`);
+  const left = useCountdown(phaseMs, `${key}:${duel.startsInMs > 0}:${phaseMs}`);
 
   // Fin de phase côté affichage : on redemande l'état (le serveur fait foi, même si le temps réel a raté un message).
   useEffect(() => {
@@ -276,7 +255,7 @@ function LiveDuel({
 
   const leave = (
     <button
-      className="btn self-start"
+      className="btn"
       disabled={busy}
       onClick={() => {
         if (
@@ -287,69 +266,65 @@ function LiveDuel({
         act(() => leaveDuel(duel.id));
       }}
     >
-      <LogOut className="h-5 w-5" strokeWidth={3} aria-hidden />
       {duel.status === 'waiting' ? 'Annuler' : 'Abandonner'}
     </button>
   );
 
   if (duel.status === 'waiting') {
-    const link = duel.code ? `${SITE_URL}/duel?code=${duel.code}` : null;
+    const url = duel.code ? `${SITE_URL}/duel?code=${duel.code}` : null;
     return (
-      <section className="card flex flex-col gap-4 p-5" aria-labelledby="wait">
-        <h2 id="wait" className="text-2xl">
-          {duel.kind === 'invite'
-            ? 'Défi envoyé : en attente de ton ami'
-            : 'Recherche d’un adversaire…'}
-        </h2>
-        {link && (
-          <>
-            <p>Envoie ce lien (ou le code) à ton ami : le duel démarre dès qu’il l’accepte.</p>
-            <p className="flex flex-wrap items-center gap-3">
-              <code className="rounded-xl border-3 border-ink bg-white px-3 py-2 text-xl font-bold tracking-widest">
-                {duel.code}
-              </code>
-              <button
-                className="btn"
-                onClick={() => {
-                  if (typeof navigator.share === 'function') {
-                    navigator
-                      .share({ text: 'Un duel sur Stellar ?', url: link })
-                      .catch(() => undefined);
-                  } else {
-                    navigator.clipboard
-                      .writeText(link)
-                      .then(() => toast('Lien copié'))
-                      .catch(() => toast(link));
-                  }
-                }}
-              >
-                {typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? (
-                  <Share2 className="h-5 w-5" strokeWidth={3} aria-hidden />
-                ) : (
-                  <Copy className="h-5 w-5" strokeWidth={3} aria-hidden />
-                )}
-                Partager le lien
-              </button>
-            </p>
-          </>
-        )}
-        <p className="text-sm">Expire dans {Math.ceil(left / 60_000)} min.</p>
-        {leave}
-      </section>
+      <>
+        <Windshield zone="saturne">
+          <h1>Duel</h1>
+        </Windshield>
+        <section className="inner console" aria-labelledby="wait">
+          <h2 id="wait">
+            {duel.kind === 'invite'
+              ? 'Défi envoyé : en attente de ton ami'
+              : 'Recherche d’un adversaire…'}
+          </h2>
+          {url && (
+            <>
+              <p>Envoie ce lien (ou le code) à ton ami : le duel démarre dès qu’il l’accepte.</p>
+              <p className="row">
+                <code className="code">{duel.code}</code>
+                <button
+                  className="btn btn-go"
+                  onClick={() => {
+                    if (typeof navigator.share === 'function') {
+                      navigator
+                        .share({ text: 'Un duel sur Stellar ?', url })
+                        .catch(() => undefined);
+                    } else {
+                      navigator.clipboard
+                        .writeText(url)
+                        .then(() => toast('Lien copié'))
+                        .catch(() => toast(url));
+                    }
+                  }}
+                >
+                  Partager le lien
+                </button>
+              </p>
+            </>
+          )}
+          <p className="muted">Expire dans {Math.ceil(left / 60_000)} min.</p>
+          {link}
+          {leave}
+        </section>
+      </>
     );
   }
 
   if (duel.status === 'asking' && !duel.question) {
     return (
-      <section className="flex flex-col gap-4" aria-labelledby="go">
-        <Scoreboard duel={duel} />
-        <div className="card flex flex-col items-center gap-2 p-8">
-          <h2 id="go" className="text-2xl">
+      <section aria-labelledby="go" data-playing>
+        <Race duel={duel} />
+        <div className="inner console countdown">
+          <h2 id="go">
             {duel.position === 1 ? `Contre ${duel.opponent?.name ?? '…'} !` : 'Question suivante'}
           </h2>
-          <p className="font-display text-5xl font-bold tabular-nums" aria-live="polite">
-            {Math.max(1, Math.ceil(left / 1000))}
-          </p>
+          <p aria-live="polite">{Math.max(1, Math.ceil(left / 1000))}</p>
         </div>
       </section>
     );
@@ -358,19 +333,19 @@ function LiveDuel({
   if (duel.status === 'reveal') {
     const last = duel.history[duel.history.length - 1];
     return (
-      <section className="flex flex-col gap-4" aria-labelledby="reveal">
-        <Scoreboard duel={duel} />
-        <div className="card flex flex-col gap-3 p-5">
-          <h2 id="reveal" className="text-2xl">
+      <section aria-labelledby="reveal" data-playing>
+        <Race duel={duel} />
+        <div className="inner console">
+          <h2 id="reveal">
             Question {duel.position} sur {DUEL_QUESTIONS}
           </h2>
           {last && (
-            <>
+            <div className="sheet stack">
               <p>{last.prompt}</p>
               <Picks mine={last.mine} theirs={last.theirs} opponent={duel.opponent?.name ?? ''} />
-            </>
+            </div>
           )}
-          <p className="text-sm">
+          <p className="muted">
             {duel.position < DUEL_QUESTIONS ? 'Question suivante' : 'Résultat'} dans{' '}
             {Math.max(1, Math.ceil(left / 1000))} s
           </p>
@@ -380,10 +355,12 @@ function LiveDuel({
   }
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="prompt">
-      <Scoreboard duel={duel} />
-      <Question duel={duel} left={left} setDuel={setDuel} />
-      {leave}
+    <section aria-labelledby="prompt" data-playing>
+      <Race duel={duel} />
+      <div className="inner console">
+        <Question duel={duel} left={left} setDuel={setDuel} />
+        {leave}
+      </div>
     </section>
   );
 }
@@ -398,16 +375,9 @@ function Question({
   setDuel: (d: DuelView) => void;
 }) {
   const q = duel.question!;
-  const [text, setText] = useState('');
   const [feedback, setFeedback] = useState<{ tone: 'bad' | 'good'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const lastSent = useRef(0);
-  useEffect(() => {
-    setText('');
-    setFeedback(null);
-    input.current?.focus();
-  }, [duel.id, q.position]);
+  useEffect(() => setFeedback(null), [duel.id, q.position]);
 
   const send = (fn: () => Promise<void>) => {
     if (busy) return;
@@ -419,123 +389,62 @@ function Question({
       })
       .finally(() => setBusy(false));
   };
-  const seconds = Math.ceil(left / 1000);
-  const done = duel.me.done;
 
-  return (
-    <div className="card flex flex-col gap-4 p-5">
-      <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
-        <span>
+  if (duel.me.done) {
+    return (
+      <div className="stack">
+        <p className="muted">
           Question {q.position} sur {DUEL_QUESTIONS}
-        </span>
-        <span className="rounded-full border-3 border-ink bg-lilac px-3 py-0.5">
-          {themeLabel(q.theme)}
-        </span>
-      </p>
-      <h2 id="prompt" className="text-2xl sm:text-3xl">
-        {q.prompt}
-      </h2>
-      <div className="flex items-center gap-3">
-        <Timer className="h-5 w-5 shrink-0" strokeWidth={3} aria-hidden />
-        <div
-          className="h-4 flex-1 overflow-hidden rounded-full border-3 border-ink bg-white"
-          role="progressbar"
-          aria-label="Temps restant"
-          aria-valuemin={0}
-          aria-valuemax={20}
-          aria-valuenow={seconds}
-          aria-valuetext={`${seconds} secondes`}
-        >
-          <div
-            className={`h-full ${seconds <= 3 ? 'bg-coral' : 'bg-mint'}`}
-            style={{ width: `${Math.round((left / QUESTION_MS) * 100)}%` }}
-          />
-        </div>
-        <span className="w-10 text-right font-display text-xl font-bold tabular-nums" aria-hidden>
-          {seconds}
-        </span>
-      </div>
-      {done ? (
-        <p className="font-bold" role="status">
-          {feedback?.tone === 'good' ? feedback.text : 'C’est noté.'} On attend{' '}
-          {duel.opponent?.done ? 'le dévoilement' : (duel.opponent?.name ?? 'ton adversaire')}…
         </p>
-      ) : (
-        <form
-          className="flex flex-col gap-3 sm:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(async () => {
-              if (!text.trim()) return;
-              const wait = lastSent.current + MIN_ATTEMPT_GAP_MS + 50 - Date.now();
-              if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-              lastSent.current = Date.now();
-              const r = await answerDuel(duel.id, text);
-              if (r.verdict === 'accepted')
-                setFeedback({ tone: 'good', text: `${r.label} : bien vu !` });
-              else if (r.verdict === 'refused') {
-                setFeedback({
-                  tone: 'bad',
-                  text: `Pas dans notre liste. Essaie encore (${r.duel.attemptsLeft} essai${r.duel.attemptsLeft > 1 ? 's' : ''}).`,
-                });
-                setText('');
-                input.current?.focus();
-              }
-              setDuel(r.duel);
-            });
-          }}
-        >
-          <label htmlFor="duel-answer" className="sr-only">
-            Ta réponse
-          </label>
-          <input
-            id="duel-answer"
-            ref={input}
-            className="min-h-11 flex-1 rounded-xl border-3 border-ink bg-white px-3 text-lg"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={MAX_ANSWER_LENGTH}
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="send"
-            placeholder="Ta réponse…"
-          />
-          <button className="btn btn-banana" type="submit" disabled={busy || left <= 0}>
-            <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> Valider
-          </button>
-          <button
-            className="btn"
-            type="button"
-            disabled={busy}
-            onClick={() => send(async () => setDuel(await passDuel(duel.id)))}
-          >
-            <SkipForward className="h-5 w-5" strokeWidth={3} aria-hidden /> Passer
-          </button>
-        </form>
-      )}
-      <p
-        aria-live="polite"
-        className={`min-h-6 font-bold ${feedback?.tone === 'bad' ? 'text-red-800' : ''}`}
-      >
-        {!done && feedback?.text}
-      </p>
-    </div>
+        <h2 id="prompt">{q.prompt}</h2>
+        <p role="status">
+          <strong>
+            {feedback?.tone === 'good' ? feedback.text : 'C’est noté.'} On attend{' '}
+            {duel.opponent?.done ? 'le dévoilement' : (duel.opponent?.name ?? 'ton adversaire')}…
+          </strong>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <QuestionConsole
+      id="duel-answer"
+      headingId="prompt"
+      questionKey={`${duel.id}:${q.position}`}
+      theme={q.theme}
+      prompt={q.prompt}
+      left={left}
+      busy={busy}
+      feedback={feedback?.text ?? null}
+      run={send}
+      onAnswer={async (text) => {
+        const r = await answerDuel(duel.id, text);
+        if (r.verdict === 'accepted') setFeedback({ tone: 'good', text: `${r.label} : bien vu !` });
+        else if (r.verdict === 'refused') {
+          setFeedback({
+            tone: 'bad',
+            text: `Pas dans notre liste. Essaie encore (${r.duel.attemptsLeft} essai${r.duel.attemptsLeft > 1 ? 's' : ''}).`,
+          });
+        }
+        setDuel(r.duel);
+        return r.verdict === 'refused';
+      }}
+      onPass={async () => setDuel(await passDuel(duel.id))}
+    />
   );
 }
 
 function Picks({ mine, theirs, opponent }: { mine: DuelPick; theirs: DuelPick; opponent: string }) {
   const one = (who: string, p: DuelPick) => (
-    <li className="flex flex-wrap items-center gap-2">
-      <span className="w-28 font-bold">{who}</span>
-      <span className="min-w-0 flex-1">{p.label ?? '—'}</span>
-      {p.tier && <TierBadge tier={p.tier} small />}
-      <span className="tabular-nums">+{p.points}</span>
+    <li>
+      <span className="who">{who}</span>
+      <strong className="grow">{p.label ?? 'Pas de réponse'}</strong>
+      {p.tier && <Rarity tier={p.tier} />}
+      <span className="num">+{p.points}</span>
     </li>
   );
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="lines">
       {one('Toi', mine)}
       {one(opponent, theirs)}
     </ul>
@@ -544,15 +453,18 @@ function Picks({ mine, theirs, opponent }: { mine: DuelPick; theirs: DuelPick; o
 
 function Final({ duel, onBack }: { duel: DuelView; onBack: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   const title =
     duel.result === 'won' ? 'Victoire !' : duel.result === 'lost' ? 'Défaite…' : 'Égalité parfaite';
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="final">
-      <div className={`card flex flex-col gap-2 p-5 ${duel.result === 'won' ? 'bg-mint' : ''}`}>
-        <h2 id="final" ref={heading} tabIndex={-1} className="text-3xl">
+    <section aria-labelledby="final">
+      <Windshield zone={duel.result === 'won' ? 'voyager' : 'lune'}>
+        <h2 id="final" ref={heading} tabIndex={-1} className="recap-title">
           {title}
         </h2>
+        <p className="distance distance-final">
+          {duel.me.score} à {duel.opponent?.score ?? 0}
+        </p>
         {duel.forfeit && (
           <p>
             {duel.forfeit === 'me'
@@ -560,26 +472,23 @@ function Final({ duel, onBack }: { duel: DuelView; onBack: () => void }) {
               : `${duel.opponent?.name ?? 'Ton adversaire'} a abandonné.`}
           </p>
         )}
-        <p className="font-display text-2xl font-bold tabular-nums">
-          {duel.me.score} – {duel.opponent?.score ?? 0}
-        </p>
-        <p className="text-sm">Pour la gloire : un duel ne rapporte ni ne coûte aucun crédit.</p>
+      </Windshield>
+      <div className="inner console">
+        <button className="btn btn-go" onClick={onBack}>
+          Nouveau duel
+        </button>
+        <p className="muted">Pour la gloire : un duel ne rapporte ni ne coûte aucun crédit.</p>
+        {duel.history.length > 0 && (
+          <ol className="duel-log" aria-label="Questions du duel">
+            {duel.history.map((h) => (
+              <li key={h.position} className="sheet stack">
+                <p>{h.prompt}</p>
+                <Picks mine={h.mine} theirs={h.theirs} opponent={duel.opponent?.name ?? ''} />
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-      {duel.history.length > 0 && (
-        <ol className="card flex flex-col gap-3 p-5" aria-label="Questions du duel">
-          {duel.history.map((h) => (
-            <li key={h.position} className="flex flex-col gap-1">
-              <p className="font-bold">
-                {h.position}. {h.prompt}
-              </p>
-              <Picks mine={h.mine} theirs={h.theirs} opponent={duel.opponent?.name ?? ''} />
-            </li>
-          ))}
-        </ol>
-      )}
-      <button className="btn btn-banana self-start" onClick={onBack}>
-        <Swords className="h-5 w-5" strokeWidth={3} aria-hidden /> Nouveau duel
-      </button>
     </section>
   );
 }
