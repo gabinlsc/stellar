@@ -1280,6 +1280,11 @@ footer p {
   max-width: 92ch;
 }
 
+/* Page d'erreur sans menu au-dessus. */
+.alone {
+  padding-top: 16px;
+}
+
 /* Pendant une question, rien d'autre que la question. */
 body:has([data-playing]) .bar nav,
 body:has([data-playing]) .bar .back + a,
