@@ -11,18 +11,13 @@ import { Toasts } from './Toasts';
 export function Shell({ children }: { children: ReactNode }) {
   return (
     <StellarProvider>
-      <div className="flex min-h-dvh flex-col">
-        <a
-          href="#contenu"
-          className="btn btn-banana sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50"
-        >
+      <div className="cabin">
+        <a href="#contenu" className="skip btn btn-go">
           Aller au contenu
         </a>
         <Header />
         <StatusNotice />
-        <div id="contenu" className="flex flex-1 flex-col">
-          {children}
-        </div>
+        <div id="contenu">{children}</div>
         <Footer />
       </div>
       <PanelHost />

@@ -1,62 +1,58 @@
+import Link from 'next/link';
 import { HomeHero } from '@/components/HomeHero';
+import { Planet } from '@/components/Planet';
+import { Horizon, Windshield } from '@/components/Windshield';
 import { VIRTUAL_NOTICE } from '@/lib/legal';
 
-const STEPS = [
-  {
-    n: '1',
-    title: 'Une question, 20 secondes',
-    text: '« Cite un fruit », « Cite un pays d’Afrique »… Tu tapes ce qui te vient. Les fautes de frappe passent.',
-    tone: 'bg-sky',
-  },
-  {
-    n: '2',
-    title: 'Plus c’est rare, plus tu vas loin',
-    text: 'Une réponse que tout le monde donne te fait à peine quitter l’atmosphère. Une réponse que personne n’a osée t’envoie vers Saturne.',
-    tone: 'bg-lilac',
-  },
-  {
-    n: '3',
-    title: 'Trois manches, la meilleure compte',
-    text: 'Une nouvelle partie chaque jour à minuit, heure de Paris, la même pour tout le monde.',
-    tone: 'bg-mint',
-  },
+/** Là où mènent sept réponses de même rareté (30 %, 4 % puis 0,3 % des joueurs), avec le barème du jeu. */
+const EXAMPLES = [
+  { answer: 'Pomme', zone: 'lune', reach: 'jusqu’à la Lune' },
+  { answer: 'Grenade', zone: 'asteroides', reach: 'jusqu’aux astéroïdes' },
+  { answer: 'Ramboutan', zone: 'pluton', reach: 'jusqu’à Pluton' },
 ];
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-6">
-      <div className="grid items-start gap-6 md:grid-cols-[1.2fr_1fr]">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-4xl leading-tight sm:text-5xl">
-            Plus ta réponse est rare, <span className="hl-night">plus tu vas loin</span>
-          </h1>
-          <p className="text-lg font-medium">
-            Le jeu quotidien de culture générale où l’on voyage dans l’espace. Sept questions, une
-            fusée, et l’objectif de rattraper Voyager 1.
-          </p>
-          <p className="card-sm bg-banana p-3 text-sm font-bold">{VIRTUAL_NOTICE}</p>
+    <main>
+      <Windshield zone="atmosphere" size="hero" sky={<Horizon />}>
+        <div className="pitch">
+          <h1>Plus ta réponse est rare, plus tu vas loin</h1>
+          <p>Le jeu quotidien de culture générale, à bord d’une fusée.</p>
         </div>
+        <figure className="examples">
+          <figcaption>« Cite un fruit. » Sept réponses de ce genre t’emmènent…</figcaption>
+          <svg className="few-stars" viewBox="0 0 300 90" aria-hidden focusable="false">
+            <g fill="#F6EFD8">
+              <circle cx="14" cy="58" r="1.6" />
+              <circle cx="52" cy="22" r="2.6" />
+              <circle cx="98" cy="44" r="1.4" />
+              <circle cx="150" cy="10" r="2" />
+              <circle cx="176" cy="46" r="1.4" />
+              <circle cx="248" cy="20" r="2.6" />
+            </g>
+          </svg>
+          <ol>
+            {EXAMPLES.map((e) => (
+              <li key={e.zone}>
+                <Planet id={e.zone} />
+                <strong>{e.answer}</strong>
+                <span>{e.reach}</span>
+              </li>
+            ))}
+          </ol>
+        </figure>
+      </Windshield>
+      <div className="inner console home">
         <HomeHero />
+        <div className="stack">
+          <p>
+            Chaque jour à minuit, trois manches de sept questions. Tu as 20 secondes pour chacune,
+            les fautes de frappe passent, et seule ta meilleure manche compte.{' '}
+            <Link href="/comment-jouer">Comment jouer</Link>
+          </p>
+          <p className="muted small">{VIRTUAL_NOTICE}</p>
+        </div>
       </div>
-      <section aria-labelledby="steps" className="flex flex-col gap-4">
-        <h2 id="steps" className="text-3xl">
-          Le principe
-        </h2>
-        <ol className="grid gap-4 sm:grid-cols-3">
-          {STEPS.map((s) => (
-            <li key={s.n} className="card flex flex-col gap-2 p-4">
-              <span
-                aria-hidden
-                className={`grid h-10 w-10 place-items-center rounded-full border-3 border-ink font-display text-xl font-bold ${s.tone}`}
-              >
-                {s.n}
-              </span>
-              <h3 className="text-xl">{s.title}</h3>
-              <p>{s.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
     </main>
   );
 }

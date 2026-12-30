@@ -3,29 +3,15 @@
 import type { DayView, EventView, PlayView, ProgressView, QuestionOutcome } from '@stellar/shared';
 import {
   EVENT_MS,
-  MAX_ANSWER_LENGTH,
-  MIN_ATTEMPT_GAP_MS,
-  QUESTION_MS,
   QUESTIONS_PER_ROUND,
+  ZONES,
   formatKm,
   scoreToKm,
   shareText,
   zoneOf,
 } from '@stellar/shared';
-import {
-  Check,
-  Flag,
-  Lock,
-  Play,
-  RotateCcw,
-  Share2,
-  SkipForward,
-  Timer,
-  X,
-  Zap,
-} from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ApiError,
   answerEvent,
@@ -39,14 +25,15 @@ import {
   sendAnswer,
   startRound,
 } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
-import { themeLabel } from '@/lib/themes';
+import { useCountdown } from '@/lib/countdown';
+import { useLeaveButton } from '@/lib/leave';
 import { SITE_URL } from '@/lib/legal';
 import { shipOf } from '@/lib/ship';
 import { toast, toastError } from '@/lib/toast';
-import { Rocket } from './Rocket';
+import { Porthole, Rarity, Route, Source } from './Instruments';
+import { QuestionConsole } from './QuestionConsole';
 import { useStellar } from './StellarProvider';
-import { TierBadge } from './TierBadge';
+import { Deck, Warming, Windshield } from './Windshield';
 
 /** Écran de jeu : choix de la manche, questions chronométrées par le serveur, bilan. */
 export function PlayScreen() {
@@ -71,7 +58,7 @@ export function PlayScreen() {
       .finally(() => setBusy(false));
   };
 
-  if (!me || !day) return <div className="card h-64 animate-pulse" aria-busy="true" />;
+  if (!me || !day) return <Warming />;
 
   if (play) {
     return (
@@ -81,6 +68,7 @@ export function PlayScreen() {
         onExit={() => {
           setPlay(null);
           loadDay();
+          window.scrollTo(0, 0);
         }}
       />
     );
@@ -88,94 +76,91 @@ export function PlayScreen() {
 
   if (!me.user) {
     return (
-      <section className="card flex flex-col gap-4 p-5" aria-labelledby="board">
-        <h2 id="board" className="text-2xl">
-          Embarque pour jouer
-        </h2>
-        <p>Pas besoin de compte : ta partie reste sur cet appareil.</p>
-        <button
-          className="btn btn-banana"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            enterOnDevice()
-              .then(setMe)
-              .catch(toastError)
-              .finally(() => setBusy(false));
-          }}
-        >
-          Embarquer sans compte
-        </button>
-        {me.glsc && (
-          <a className="btn" href={me.glsc.profileUrl}>
-            Me connecter avec mon profil glsc.fr
-          </a>
-        )}
-      </section>
+      <Deck
+        title="Embarque pour jouer"
+        intro="Pas besoin de compte : ta partie reste sur cet appareil."
+        zone={null}
+      >
+        <div className="start">
+          <button
+            className="btn btn-go btn-big"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              enterOnDevice()
+                .then(setMe)
+                .catch(toastError)
+                .finally(() => setBusy(false));
+            }}
+          >
+            Embarquer sans compte
+          </button>
+          {me.glsc && (
+            <a className="btn" href={me.glsc.profileUrl}>
+              Me connecter avec mon profil glsc.fr
+            </a>
+          )}
+        </div>
+      </Deck>
     );
   }
 
   if (!day.ready) {
     return (
-      <section className="card flex flex-col gap-3 p-5" role="status">
-        <h2 className="text-2xl">Pas de décollage aujourd’hui</h2>
-        <p>
+      <Deck title="Pas de décollage aujourd’hui" zone={null}>
+        <p role="status">
           Les questions du jour ne sont pas encore prêtes. Reviens un peu plus tard : la partie est
           la même pour tout le monde dès qu’elle est en ligne.
         </p>
-      </section>
+      </Deck>
     );
   }
 
+  const best = Math.max(0, ...day.rounds.map((r) => (r.status === 'finished' && r.score) || 0));
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="rounds">
-      <h2 id="rounds" className="text-3xl">
-        Partie du {formatDay(day.day)}
-      </h2>
-      <p>Trois manches de sept questions. Seule ta meilleure manche compte.</p>
-      <ol className="grid gap-4 sm:grid-cols-3">
-        {day.rounds.map((r) => (
-          <li key={r.round} className="card flex flex-col gap-3 p-4">
-            <h3 className="text-xl">Manche {r.round}</h3>
-            {r.status === 'finished' && (
-              <p className="flex items-center gap-2 font-bold">
-                <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> Terminée
-              </p>
-            )}
-            {r.score !== null && r.status === 'finished' && (
-              <p>
-                <span className="font-display text-xl font-bold">
-                  {formatKm(scoreToKm(r.score))}
-                </span>
-                <span className="block text-sm">
-                  {zoneOf(r.score)?.label ?? 'Toujours sur le pas de tir'} · {r.score} points
-                </span>
-              </p>
-            )}
-            {r.status === 'locked' && (
-              <p className="flex items-center gap-2">
-                <Lock className="h-5 w-5" strokeWidth={3} aria-hidden /> Termine la manche{' '}
-                {r.round - 1} pour l’ouvrir
-              </p>
-            )}
-            {(r.status === 'open' || r.status === 'playing') && (
-              <button className="btn btn-banana" disabled={busy} onClick={() => begin(r.round)}>
-                {r.status === 'open' ? (
-                  <Play className="h-5 w-5" strokeWidth={3} aria-hidden />
-                ) : (
-                  <RotateCcw className="h-5 w-5" strokeWidth={3} aria-hidden />
+    <Deck
+      title={`Partie du ${formatDay(day.day)}`}
+      intro="Trois manches de sept questions. Seule ta meilleure manche compte."
+      zone={zoneOf(best)?.id ?? null}
+      ship={shipOf(me).skin}
+    >
+      <ol className="rounds">
+        {day.rounds.map((r) => {
+          const finished = r.status === 'finished';
+          const score = finished ? (r.score ?? 0) : 0;
+          const zone = zoneOf(score);
+          return (
+            <li key={r.round}>
+              <Porthole zone={zone?.id ?? 'sol'} closed={r.status === 'locked'} />
+              <div>
+                <h2>Manche {r.round}</h2>
+                {finished && (
+                  <>
+                    <p className="muted">Terminée</p>
+                    <p>
+                      <strong>{formatKm(scoreToKm(score))}</strong>
+                    </p>
+                    <p className="muted">
+                      {zone?.label ?? 'Toujours sur le pas de tir'}, {score} points
+                    </p>
+                  </>
                 )}
-                {r.status === 'open' ? 'Décoller' : 'Reprendre'}
-                <span className="sr-only"> la manche {r.round}</span>
-              </button>
-            )}
-          </li>
-        ))}
+                {r.status === 'locked' && (
+                  <p className="muted">Termine la manche {r.round - 1} pour l’ouvrir.</p>
+                )}
+                {(r.status === 'open' || r.status === 'playing') && (
+                  <button className="btn btn-go" disabled={busy} onClick={() => begin(r.round)}>
+                    {r.status === 'open' ? 'Décoller' : 'Reprendre'}
+                    <span className="sr-only"> la manche {r.round}</span>
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ol>
-      <p className="text-sm">
-        Prochaine partie : {formatDateTime(day.nextDayAt)} (minuit, heure de Paris).
-      </p>
-    </section>
+      <p className="muted">La prochaine partie arrive à minuit, heure de Paris.</p>
+    </Deck>
   );
 }
 
@@ -187,22 +172,6 @@ const formatDay = (day: string) =>
     timeZone: 'UTC',
   }).format(new Date(`${day}T12:00:00Z`));
 
-/** Compte à rebours affiché à partir du temps restant donné par le serveur (le serveur seul tranche). */
-function useCountdown(remainingMs: number | null, key: string) {
-  const [left, setLeft] = useState(remainingMs ?? 0);
-  useEffect(() => {
-    if (remainingMs === null) return;
-    const start = performance.now();
-    setLeft(remainingMs);
-    const t = setInterval(
-      () => setLeft(Math.max(0, remainingMs - (performance.now() - start))),
-      100,
-    );
-    return () => clearInterval(t);
-  }, [remainingMs, key]);
-  return left;
-}
-
 export function RoundScreen({
   play,
   setPlay,
@@ -212,11 +181,9 @@ export function RoundScreen({
   setPlay: (p: PlayView) => void;
   onExit: () => void;
 }) {
-  const [text, setText] = useState('');
-  const [feedback, setFeedback] = useState<{ tone: 'bad' | 'info'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const lastSent = useRef(0);
+  useLeaveButton(onExit);
   const q = play.current;
   // La clé change à chaque nouvel essai refusé : le compte à rebours repart du temps donné par le serveur.
   const [sync, setSync] = useState<{ ms: number; key: string } | null>(() =>
@@ -225,8 +192,6 @@ export function RoundScreen({
   useEffect(() => {
     setSync(q ? { ms: q.remainingMs, key: `${play.playId}:${q.position}` } : null);
     setFeedback(null);
-    setText('');
-    if (q) input.current?.focus();
   }, [play.playId, q?.position]);
   const left = useCountdown(sync?.ms ?? null, sync?.key ?? '');
 
@@ -250,27 +215,20 @@ export function RoundScreen({
       .finally(() => setBusy(false));
   };
 
-  const submit = () =>
-    act(async () => {
-      if (!text.trim()) return;
-      // Le serveur refuse deux essais à moins de MIN_ATTEMPT_GAP_MS : on attend plutôt que de perdre la réponse.
-      const wait = lastSent.current + MIN_ATTEMPT_GAP_MS + 50 - Date.now();
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      lastSent.current = Date.now();
-      const r = await sendAnswer(play.playId, text);
-      if (r.result.verdict === 'refused') {
-        setFeedback({
-          tone: r.result.ambiguous ? 'info' : 'bad',
-          text: r.result.ambiguous
-            ? 'Plusieurs réponses possibles : précise un peu.'
-            : `Pas dans notre liste. Essaie encore (${r.result.attemptsLeft} essai${r.result.attemptsLeft > 1 ? 's' : ''}).`,
-        });
-        setSync({ ms: r.result.remainingMs, key: `${Date.now()}` });
-        setText('');
-        input.current?.focus();
-      }
-      setPlay(r.play);
-    });
+  const answer = async (text: string): Promise<boolean> => {
+    const r = await sendAnswer(play.playId, text);
+    const refused = r.result.verdict === 'refused';
+    if (r.result.verdict === 'refused') {
+      setFeedback(
+        r.result.ambiguous
+          ? 'Plusieurs réponses possibles : précise un peu.'
+          : `Pas dans notre liste. Essaie encore (${r.result.attemptsLeft} essai${r.result.attemptsLeft > 1 ? 's' : ''}).`,
+      );
+      setSync({ ms: r.result.remainingMs, key: `${Date.now()}` });
+    }
+    setPlay(r.play);
+    return refused;
+  };
 
   const last = play.done[play.done.length - 1];
 
@@ -299,125 +257,75 @@ export function RoundScreen({
 
   if (!q && last) {
     return (
-      <section className="flex flex-col gap-4" aria-labelledby="outcome">
-        <Progress play={play} />
-        {eventJust && play.eventResult && (
-          <p
-            className={`card p-4 font-bold ${play.eventResult === 'won' ? 'bg-mint' : 'bg-peach'}`}
-            role="status"
-          >
-            {play.eventResult === 'won'
-              ? 'Événement réussi : ta fusée prend un bon élan !'
-              : 'Raté pour cet événement : rien de perdu, on continue.'}
-          </p>
-        )}
-        <Outcome outcome={last} headingId="outcome" playId={play.playId} setPlay={setPlay} />
-        <button
-          className="btn btn-banana self-start"
-          autoFocus
-          disabled={busy}
-          onClick={() => act(async () => setPlay(await nextQuestion(play.playId)))}
-        >
-          Question suivante
-        </button>
+      <section aria-labelledby="outcome">
+        <Flight play={play} />
+        <div className="inner console">
+          {eventJust && play.eventResult && (
+            <p className="event-result" role="status">
+              {play.eventResult === 'won'
+                ? 'Événement réussi : ta fusée prend un bon élan !'
+                : 'Raté pour cet événement : rien de perdu, on continue.'}
+            </p>
+          )}
+          <Outcome outcome={last} headingId="outcome" playId={play.playId} setPlay={setPlay}>
+            <button
+              className="btn btn-go"
+              autoFocus
+              disabled={busy}
+              onClick={() => act(async () => setPlay(await nextQuestion(play.playId)))}
+            >
+              Question suivante
+            </button>
+          </Outcome>
+        </div>
       </section>
     );
   }
 
   if (!q) return null;
-  const pct = Math.round((left / QUESTION_MS) * 100);
-  const seconds = Math.ceil(left / 1000);
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="prompt">
-      <Progress play={play} />
-      <div className="card flex flex-col gap-4 p-5">
-        <p className="w-fit rounded-full border-3 border-ink bg-lilac px-3 py-0.5 text-sm font-bold">
-          {themeLabel(q.theme)}
-        </p>
-        <h2 id="prompt" className="text-2xl sm:text-3xl">
-          {q.prompt}
-        </h2>
-        <div className="flex items-center gap-3">
-          <Timer className="h-5 w-5 shrink-0" strokeWidth={3} aria-hidden />
-          <div
-            className="h-4 flex-1 overflow-hidden rounded-full border-3 border-ink bg-white"
-            role="progressbar"
-            aria-label="Temps restant"
-            aria-valuemin={0}
-            aria-valuemax={20}
-            aria-valuenow={seconds}
-            aria-valuetext={`${seconds} secondes`}
-          >
-            <div
-              className={`h-full ${seconds <= 3 ? 'bg-coral' : 'bg-mint'}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <span className="w-10 text-right font-display text-xl font-bold tabular-nums" aria-hidden>
-            {seconds}
-          </span>
-        </div>
-        <form
-          className="flex flex-col gap-3 sm:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <label htmlFor="answer" className="sr-only">
-            Ta réponse
-          </label>
-          <input
-            id="answer"
-            ref={input}
-            className="min-h-11 flex-1 rounded-xl border-3 border-ink bg-white px-3 text-lg"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={MAX_ANSWER_LENGTH}
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="send"
-            placeholder="Ta réponse…"
-          />
-          <button className="btn btn-banana" type="submit" disabled={busy || left <= 0}>
-            <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> Valider
-          </button>
-          <button
-            className="btn"
-            type="button"
-            disabled={busy}
-            onClick={() => act(async () => setPlay(await passQuestion(play.playId)))}
-          >
-            <SkipForward className="h-5 w-5" strokeWidth={3} aria-hidden /> Passer
-          </button>
-        </form>
-        <p
-          aria-live="polite"
-          className={`min-h-6 font-bold ${feedback?.tone === 'bad' ? 'text-red-800' : ''}`}
-        >
-          {feedback?.text}
-        </p>
-        <p className="text-sm">
-          Une réponse fausse ne coûte rien. Plus ta réponse est rare, plus tu iras loin.
-        </p>
+    <section aria-labelledby="prompt" data-playing>
+      <Flight play={play} />
+      <div className="inner console">
+        <QuestionConsole
+          id="answer"
+          headingId="prompt"
+          questionKey={`${play.playId}:${q.position}`}
+          theme={q.theme}
+          prompt={q.prompt}
+          left={left}
+          busy={busy}
+          feedback={feedback}
+          run={act}
+          onAnswer={answer}
+          onPass={async () => setPlay(await passQuestion(play.playId))}
+        />
       </div>
     </section>
   );
 }
 
-function Progress({ play }: { play: PlayView }) {
+/** Le vol en cours : ce qu'on voit dehors, la distance parcourue et la route qui reste. */
+function Flight({ play }: { play: PlayView }) {
+  const { me } = useStellar();
   const n = play.current?.position ?? play.done.length;
+  const next = ZONES.find((z) => z.score > play.score);
   return (
-    <p className="flex flex-wrap justify-between gap-2 font-display text-lg font-bold">
-      <span>
-        Manche {play.round} · Question {n} sur {QUESTIONS_PER_ROUND}
-      </span>
-      <span aria-label={`Distance parcourue : ${formatKm(scoreToKm(play.score))}`}>
-        🚀 {formatKm(scoreToKm(play.score))}
-      </span>
-    </p>
+    <>
+      <Windshield zone={zoneOf(play.score)?.id ?? null} size="play" ship={shipOf(me).skin}>
+        <p>
+          Manche {play.round}, question {n} sur {QUESTIONS_PER_ROUND}
+        </p>
+        <p className="distance">
+          <span className="sr-only">Distance parcourue : </span>
+          {formatKm(scoreToKm(play.score))}
+        </p>
+        {next && <p>Prochaine étape : {next.label}</p>}
+      </Windshield>
+      <div className="inner">
+        <Route score={play.score} skin={shipOf(me).skin} />
+      </div>
+    </>
   );
 }
 
@@ -451,33 +359,33 @@ function SpaceEvent({
         { label: 'Faux', value: false },
       ];
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="event">
-      <Progress play={play} />
-      <div className="card flex flex-col gap-4 bg-nebula p-5">
-        <p className="flex items-center gap-2 font-display text-lg font-bold">
-          <Zap className="h-6 w-6" strokeWidth={3} aria-hidden /> Événement : {event.name} !
-        </p>
-        <h2 id="event" className="text-2xl sm:text-3xl">
-          {event.prompt}
-        </h2>
-        <p className="font-bold" aria-live="polite">
-          {seconds > 0 ? `${seconds} s pour répondre` : 'Temps écoulé'}
-          <span className="sr-only"> (sur {EVENT_MS / 1000})</span>
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {options.map((o, i) => (
-            <button
-              key={o.label}
-              ref={i === 0 ? first : undefined}
-              className="btn btn-banana"
-              disabled={busy || left <= 0}
-              onClick={() => onAnswer(o.value)}
-            >
-              {o.label}
-            </button>
-          ))}
+    <section aria-labelledby="event" data-playing>
+      <Flight play={play} />
+      <div className="alarm">
+        <div className="inner console">
+          <p className="alarm-name">Événement : {event.name} !</p>
+          <h2 id="event">{event.prompt}</h2>
+          <p aria-live="polite">
+            <strong>
+              {seconds > 0 ? `${seconds} s pour répondre` : 'Temps écoulé'}
+              <span className="sr-only"> (sur {EVENT_MS / 1000})</span>
+            </strong>
+          </p>
+          <div className="choices">
+            {options.map((o, i) => (
+              <button
+                key={o.label}
+                ref={i === 0 ? first : undefined}
+                className="btn btn-big"
+                disabled={busy || left <= 0}
+                onClick={() => onAnswer(o.value)}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p>Bonne réponse : un bonus de distance. Mauvaise : rien de perdu.</p>
         </div>
-        <p className="text-sm">Bonne réponse : un bonus de distance. Mauvaise : rien de perdu.</p>
       </div>
     </section>
   );
@@ -503,20 +411,22 @@ function Contest({
       accepted: 'Contestation acceptée : ta réponse compte.',
       rejected: 'Contestation relue : la réponse n’est pas retenue.',
     }[outcome.contest];
-    return <p className="text-sm font-bold">{text}</p>;
+    return (
+      <p className="contest">
+        <strong>{text}</strong>
+      </p>
+    );
   }
   return (
-    <div
-      className={compact ? '' : 'flex flex-col gap-2 rounded-xl border-3 border-ink bg-white p-3'}
-    >
+    <div className="contest">
       {!compact && (
-        <p className="text-sm">
+        <p>
           Ta réponse « {outcome.refused} » n’a pas été reconnue. Si elle est juste, conteste : elle
           sera relue et, si elle est acceptée, comptera pour toi et pour tout le monde.
         </p>
       )}
       <button
-        className="btn btn-coral self-start !min-h-9 !py-1 text-sm"
+        className="btn"
         disabled={busy}
         onClick={() => {
           setBusy(true);
@@ -526,7 +436,7 @@ function Contest({
             .finally(() => setBusy(false));
         }}
       >
-        <Flag className="h-4 w-4" strokeWidth={3} aria-hidden /> Je conteste
+        Je conteste
         <span className="sr-only"> la question {outcome.position}</span>
       </button>
     </div>
@@ -538,53 +448,38 @@ function Outcome({
   headingId,
   playId,
   setPlay,
+  children,
 }: {
   outcome: QuestionOutcome;
   headingId?: string;
   playId: string;
   setPlay: (p: PlayView) => void;
+  children?: ReactNode;
 }) {
   return (
-    <div className="card flex flex-col gap-3 p-5" role="status">
-      <p className="text-sm font-bold">{outcome.prompt}</p>
-      <h2 id={headingId} className="flex items-center gap-2 text-2xl">
-        {outcome.label ? (
-          <>
-            <Check className="h-6 w-6" strokeWidth={3} aria-hidden /> {outcome.label}
-            {outcome.tier && <TierBadge tier={outcome.tier} />}
-            {outcome.lastSecond && (
-              <span className="rounded-full border-3 border-ink bg-banana px-2 text-sm">
-                Dernière seconde !
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <X className="h-6 w-6" strokeWidth={3} aria-hidden /> Pas de réponse
-          </>
+    <div className="outcome">
+      <div role="status">
+        <p className="muted">{outcome.prompt}</p>
+        <h2 id={headingId}>
+          {outcome.label ?? 'Pas de réponse'}
+          {outcome.tier && <Rarity tier={outcome.tier} />}
+        </h2>
+        {outcome.label && (
+          <p>
+            <strong>+{outcome.points} points</strong>
+            {outcome.lastSecond && ', bonus dernière seconde compris'}
+          </p>
         )}
-      </h2>
-      {outcome.label && (
-        <p className="text-sm">
-          +{outcome.points} points (estimation : la rareté s’affine au fil des joueurs du jour)
+      </div>
+      {children}
+      <div className="sheet">
+        <p>
+          <strong>Le savais-tu ? </strong>
+          {outcome.anecdote}
         </p>
-      )}
-      <p>
-        <span className="font-bold">Le savais-tu ? </span>
-        {outcome.anecdote}
-      </p>
-      <p className="text-sm">
-        Source :{' '}
-        <a
-          className="underline"
-          href={outcome.source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {outcome.source.title}
-        </a>
-      </p>
-      <Contest outcome={outcome} playId={playId} setPlay={setPlay} />
+        <Source source={outcome.source} />
+        <Contest outcome={outcome} playId={playId} setPlay={setPlay} />
+      </div>
     </div>
   );
 }
@@ -600,7 +495,10 @@ function Recap({
 }) {
   const found = play.done.filter((d) => d.label).length;
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, []);
   const last = play.done[play.done.length - 1];
   const { me, refresh } = useStellar();
   const [news, setNews] = useState<ProgressView['news']>([]);
@@ -629,69 +527,34 @@ function Recap({
       navigator.clipboard.writeText(text).then(done).catch(toastError);
     }
   };
+  const zone = zoneOf(play.score);
+  const cards = news.filter((n) => n.kind === 'card').map((n) => n.label);
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="recap">
-      {last && <Outcome outcome={last} playId={play.playId} setPlay={setPlay} />}
-      <div className="card flex flex-col gap-3 p-5">
-        <div className="flex items-center gap-3">
-          <Rocket className="h-12 w-12" skin={shipOf(me).skin} />
-          <h2 id="recap" ref={heading} tabIndex={-1} className="text-2xl">
-            Manche {play.round} terminée : {found} réponse{found > 1 ? 's' : ''} sur{' '}
-            {QUESTIONS_PER_ROUND}
-          </h2>
-        </div>
-        <ol className="flex flex-col gap-1">
-          {play.done.map((d) => (
-            <li key={d.position} className="flex flex-wrap items-center gap-2">
-              <span className="font-bold tabular-nums">{d.position}.</span>
-              <span className="min-w-0 flex-1">{d.prompt}</span>
-              <span className="font-bold">{d.label ?? (d.refused ? `« ${d.refused} »` : '—')}</span>
-              {d.tier && <TierBadge tier={d.tier} small />}
-              {d.position !== last?.position && (
-                <Contest outcome={d} playId={play.playId} setPlay={setPlay} compact />
-              )}
-            </li>
-          ))}
-        </ol>
-        <div className="rounded-xl border-3 border-ink bg-night p-4 text-cream">
-          <p className="font-display text-3xl font-bold">{formatKm(scoreToKm(play.score))}</p>
-          <p>
-            {zoneOf(play.score)
-              ? `Zone atteinte : ${zoneOf(play.score)!.label}`
-              : 'Ta fusée n’a pas encore quitté l’atmosphère'}{' '}
-            · {play.score} points
-            {play.eventResult === 'won' && ' · événement réussi'}
-          </p>
-          <p className="text-sm">
-            {!play.ranked
-              ? 'Hors classement : partie des archives, sans effet sur ta journée ni tes crédits.'
-              : play.final
-                ? 'Score définitif, recalculé avec toutes les réponses de la journée.'
-                : 'Estimation : la rareté de tes réponses est recalculée cette nuit avec celles de tous les joueurs du jour.'}
-          </p>
-        </div>
-        {news.length > 0 && (
-          <ul
-            className="flex flex-col gap-1 rounded-xl border-3 border-ink bg-mint p-3"
-            aria-label="Gains"
-          >
-            {news.map((n) => (
-              <li key={`${n.kind}-${n.label}`} className="font-bold">
-                {n.kind === 'card'
-                  ? `Nouvelle fiche de collection : ${n.label}`
-                  : `${n.kind === 'quest' ? 'Quête accomplie' : 'Succès'} : ${n.label} (+${n.credits} crédits)`}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <button className="btn btn-banana" onClick={onExit}>
+    <section aria-labelledby="recap">
+      <Windshield zone={zone?.id ?? null} ship={shipOf(me).skin}>
+        <h2 id="recap" ref={heading} tabIndex={-1} className="recap-title">
+          Manche {play.round} terminée{'\u00a0'}: {found} réponse{found > 1 ? 's' : ''} sur{' '}
+          {QUESTIONS_PER_ROUND}
+        </h2>
+        <p className="distance distance-final">{formatKm(scoreToKm(play.score))}</p>
+        <p>
+          {zone ? `Zone atteinte : ${zone.label}` : 'Ta fusée n’a pas encore quitté l’atmosphère'},{' '}
+          {play.score} points
+          {play.eventResult === 'won' && ', événement réussi'}
+        </p>
+      </Windshield>
+      <div className="inner">
+        <Route score={play.score} skin={shipOf(me).skin} />
+      </div>
+      <div className="inner console">
+        <div className="row">
+          <button className="btn btn-go" onClick={onExit}>
             {play.ranked ? 'Retour aux manches' : 'Retour aux archives'}
           </button>
           {play.ranked && (
             <>
-              <button className="btn btn-sky" onClick={share}>
-                <Share2 className="h-5 w-5" strokeWidth={3} aria-hidden /> Partager
+              <button className="btn" onClick={share}>
+                Partager
               </button>
               <Link className="btn" href="/hangar">
                 Hangar
@@ -699,6 +562,46 @@ function Recap({
             </>
           )}
         </div>
+        {news.length > 0 && (
+          <ul className="gains" aria-label="Gains">
+            {news
+              .filter((n) => n.kind !== 'card')
+              .map((n) => (
+                <li key={`${n.kind}-${n.label}`}>
+                  {n.kind === 'quest' ? 'Quête accomplie' : 'Succès'} : {n.label} (+{n.credits}{' '}
+                  crédits)
+                </li>
+              ))}
+            {cards.length > 0 && (
+              <li>
+                {cards.length > 1
+                  ? 'Nouvelles fiches de collection'
+                  : 'Nouvelle fiche de collection'}{' '}
+                : {cards.join(', ')}
+              </li>
+            )}
+          </ul>
+        )}
+        <p className="muted">
+          {!play.ranked
+            ? 'Hors classement : partie des archives, sans effet sur ta journée ni tes crédits.'
+            : play.final
+              ? 'Score définitif, recalculé avec toutes les réponses de la journée.'
+              : 'Estimation : la rareté de tes réponses est recalculée cette nuit avec celles de tous les joueurs du jour.'}
+        </p>
+        {last && <Outcome outcome={last} playId={play.playId} setPlay={setPlay} />}
+        <ol className="log">
+          {play.done.map((d) => (
+            <li key={d.position}>
+              <span className="log-prompt">{d.prompt}</span>
+              <strong>{d.label ?? (d.refused ? `« ${d.refused} »` : 'Pas de réponse')}</strong>
+              {d.tier && <Rarity tier={d.tier} />}
+              {d.position !== last?.position && (
+                <Contest outcome={d} playId={play.playId} setPlay={setPlay} compact />
+              )}
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );

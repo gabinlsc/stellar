@@ -1,7 +1,7 @@
 'use client';
 
-import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Cross } from './Toasts';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])';
@@ -14,12 +14,10 @@ export function Modal({
   title,
   onClose,
   children,
-  tone = 'bg-white',
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  tone?: string;
 }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -49,7 +47,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 p-3 sm:items-center"
+      className="backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -61,17 +59,15 @@ export function Modal({
         aria-labelledby={id}
         tabIndex={-1}
         onKeyDown={trap}
-        className={`card flex max-h-[88dvh] w-full max-w-lg animate-modal flex-col outline-none ${tone}`}
+        className="sheet dialog"
       >
-        <div className="flex items-center gap-3 border-b-3 border-ink px-4 py-3">
-          <h2 id={id} className="flex-1 text-xl">
-            {title}
-          </h2>
-          <button className="btn !min-h-9 !px-2 !py-1" onClick={onClose} aria-label="Fermer">
-            <X className="h-4 w-4" strokeWidth={3} />
+        <div className="dialog-head">
+          <h2 id={id}>{title}</h2>
+          <button onClick={onClose} aria-label="Fermer">
+            <Cross />
           </button>
         </div>
-        <div className="flex flex-col gap-4 overflow-y-auto p-4">{children}</div>
+        {children}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // Service worker de Stellar : rend l'application installable et affiche une page hors ligne.
 // Seuls les fichiers statiques sont gardés en cache. L'API et le temps réel ne passent JAMAIS par le cache :
 // une partie se joue en ligne, le serveur seul fait foi.
-const VERSION = 'stellar-v1';
+const VERSION = 'stellar-v2';
 const OFFLINE = '/hors-ligne';
 const PRECACHE = [OFFLINE, '/icons/icon-192.png', '/icons/icon.svg'];
 

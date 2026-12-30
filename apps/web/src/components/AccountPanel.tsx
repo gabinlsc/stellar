@@ -1,6 +1,5 @@
 'use client';
 
-import { Download, LogOut, Trash2, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { EXPORT_URL, deleteAccount, logout, rename } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -28,15 +27,15 @@ export function AccountPanel() {
   };
 
   return (
-    <>
-      <p className="text-sm">
-        {user.kind === 'profile' ? 'Profil glsc.fr' : 'Compte de cet appareil'} · créé le{' '}
+    <div className="stack">
+      <p className="muted">
+        {user.kind === 'profile' ? 'Profil glsc.fr' : 'Compte de cet appareil'}, créé le{' '}
         {formatDateTime(user.createdAt)}
       </p>
 
       {user.kind === 'device' ? (
         <form
-          className="flex flex-col gap-2"
+          className="inline-form"
           onSubmit={(e) => {
             e.preventDefault();
             void wrap(async () => {
@@ -45,7 +44,7 @@ export function AccountPanel() {
             });
           }}
         >
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label>
             Pseudo
             <input
               className="field"
@@ -60,7 +59,7 @@ export function AccountPanel() {
           </button>
         </form>
       ) : (
-        <p className="font-display text-xl font-bold">{user.name}</p>
+        <p className="big">{user.name}</p>
       )}
 
       {me.glsc && (
@@ -68,29 +67,45 @@ export function AccountPanel() {
           href={me.glsc.profileUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn w-full"
+          className="btn btn-go"
         >
-          <UserRound className="h-4 w-4" strokeWidth={3} aria-hidden />
-          {user.kind === 'profile' ? 'Mon profil glsc.fr' : 'Se connecter avec mon profil glsc.fr'}
+          {user.kind === 'profile' ? 'Mon profil glsc.fr' : 'Me connecter avec mon profil glsc.fr'}
         </a>
       )}
+      {user.kind === 'device' && (
+        <p className="muted">
+          Ce compte n’existe que dans ce navigateur. Une fois déconnecté, tu ne pourras plus le
+          retrouver. Connecte ton profil glsc.fr pour garder ta progression sur tous tes appareils.
+        </p>
+      )}
 
-      <section className="flex flex-col gap-2" aria-labelledby="a-data">
-        <h3 id="a-data" className="text-lg">
-          Mes données
-        </h3>
-        <a className="btn w-full" href={EXPORT_URL} download>
-          <Download className="h-4 w-4" strokeWidth={3} aria-hidden />
-          Télécharger mes données
-        </a>
+      <section aria-labelledby="a-data" className="stack">
+        <h3 id="a-data">Mes données</h3>
+        <div className="row">
+          <a className="btn" href={EXPORT_URL} download>
+            Télécharger mes données
+          </a>
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() =>
+              void wrap(async () => {
+                await logout();
+                closePanel();
+                await refresh();
+              })
+            }
+          >
+            Se déconnecter
+          </button>
+        </div>
         {del === null ? (
-          <button className="btn btn-coral w-full" onClick={() => setDel('')}>
-            <Trash2 className="h-4 w-4" strokeWidth={3} aria-hidden />
+          <button className="link danger" onClick={() => setDel('')}>
             Supprimer mon compte
           </button>
         ) : (
           <form
-            className="card-sm flex flex-col gap-2 bg-coral p-3"
+            className="stack danger-zone"
             onSubmit={(e) => {
               e.preventDefault();
               void wrap(async () => {
@@ -101,7 +116,7 @@ export function AccountPanel() {
               });
             }}
           >
-            <p className="text-sm font-medium">
+            <p>
               Tout est effacé : progression, réponses, crédits, collection. C’est définitif. Tape
               ton pseudo (<strong>{user.name}</strong>) pour confirmer.
             </p>
@@ -115,38 +130,17 @@ export function AccountPanel() {
               onChange={(e) => setDel(e.target.value)}
               autoComplete="off"
             />
-            <div className="flex gap-2">
-              <button className="btn btn-ink flex-1" disabled={busy || del.trim() !== user.name}>
+            <div className="row">
+              <button className="btn btn-danger" disabled={busy || del.trim() !== user.name}>
                 Supprimer définitivement
               </button>
-              <button type="button" className="btn flex-1" onClick={() => setDel(null)}>
+              <button type="button" className="btn" onClick={() => setDel(null)}>
                 Annuler
               </button>
             </div>
           </form>
         )}
       </section>
-
-      <button
-        className="btn w-full"
-        disabled={busy}
-        onClick={() =>
-          void wrap(async () => {
-            await logout();
-            closePanel();
-            await refresh();
-          })
-        }
-      >
-        <LogOut className="h-4 w-4" strokeWidth={3} aria-hidden />
-        Se déconnecter
-      </button>
-      {user.kind === 'device' && (
-        <p className="text-xs text-ink/80">
-          Ce compte n’existe que dans ce navigateur. Une fois déconnecté, tu ne pourras plus le
-          retrouver. Connecte ton profil glsc.fr pour garder ta progression sur tous tes appareils.
-        </p>
-      )}
-    </>
+    </div>
   );
 }

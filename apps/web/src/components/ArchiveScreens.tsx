@@ -1,14 +1,15 @@
 'use client';
 
 import type { ArchiveDay, ArchiveView, PlayView } from '@stellar/shared';
-import { ArrowLeft, Infinity as InfinityIcon, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApiError, enterOnDevice, fetchArchive, fetchArchives, playArchive } from '@/lib/api';
 import { themeLabel } from '@/lib/themes';
 import { toastError } from '@/lib/toast';
+import { Source } from './Instruments';
 import { RoundScreen } from './PlayScreen';
 import { useStellar } from './StellarProvider';
+import { Deck, Warming } from './Windshield';
 
 export const formatArchiveDay = (day: string): string =>
   new Intl.DateTimeFormat('fr-FR', {
@@ -31,28 +32,21 @@ export function ArchiveList() {
       })
       .catch(toastError);
   }, []);
-  if (!days) return <div className="card h-48 animate-pulse" aria-busy="true" />;
+  if (!days) return <p aria-busy="true">Ouverture des archives…</p>;
   return (
     <>
-      <Link className="btn btn-sky self-start" href="/sans-fin">
-        <InfinityIcon className="h-5 w-5" strokeWidth={3} aria-hidden /> Mode sans fin
+      <Link className="btn btn-go" href="/sans-fin">
+        Mode sans fin
       </Link>
       {days.length === 0 ? (
-        <p className="card p-5">
-          Pas encore d’archives : la première partie y entrera après minuit.
-        </p>
+        <p>Pas encore d’archives : la première partie y entrera après minuit.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="sheet days">
           {days.map((d) => (
             <li key={d.day}>
-              <Link
-                className="card flex flex-col gap-1 p-4 hover:bg-banana"
-                href={`/archives/${d.day}`}
-              >
-                <span className="font-display text-lg font-bold capitalize">
-                  {formatArchiveDay(d.day)}
-                </span>
-                <span className="text-sm">
+              <Link href={`/archives/${d.day}`}>
+                <strong>{formatArchiveDay(d.day)}</strong>
+                <span className="muted">
                   {d.players} pilote{d.players > 1 ? 's' : ''} classé{d.players > 1 ? 's' : ''}
                 </span>
               </Link>
@@ -62,7 +56,7 @@ export function ArchiveList() {
       )}
       {more && days.length > 0 && (
         <button
-          className="btn self-start"
+          className="btn"
           onClick={() => {
             fetchArchives(days[days.length - 1]!.day)
               .then((d) => {
@@ -119,67 +113,55 @@ export function ArchiveDayScreen({ day }: { day: string }) {
     );
   }
 
+  if (!view && !missing) return <Warming />;
   return (
-    <>
-      <Link className="flex items-center gap-2 font-bold underline" href="/archives">
-        <ArrowLeft className="h-4 w-4" strokeWidth={3} aria-hidden /> Toutes les archives
-      </Link>
-      <h1 className="text-3xl capitalize sm:text-4xl">
-        {/^\d{4}-\d{2}-\d{2}$/.test(day) ? formatArchiveDay(day) : 'Archives'}
-      </h1>
-      {missing ? (
-        <p className="card p-5">{missing.charAt(0).toUpperCase() + missing.slice(1)}.</p>
-      ) : !view ? (
-        <div className="card h-64 animate-pulse" aria-busy="true" />
-      ) : (
-        <>
-          <p>
-            {view.players} pilote{view.players > 1 ? 's' : ''} classé{view.players > 1 ? 's' : ''}{' '}
-            ce jour-là. Pour chaque question : les réponses les plus données, jamais les rares.
-          </p>
-          {view.rounds.map((r) => (
-            <section key={r.round} className="flex flex-col gap-3" aria-labelledby={`r${r.round}`}>
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 id={`r${r.round}`} className="flex-1 text-2xl">
-                  Manche {r.round}
-                </h2>
-                <button className="btn btn-banana" disabled={busy} onClick={() => replay(r.round)}>
-                  <Play className="h-5 w-5" strokeWidth={3} aria-hidden /> Rejouer
-                  <span className="sr-only"> la manche {r.round}</span>
-                </button>
-              </div>
-              <p className="text-sm">Hors classement : sans effet sur ta journée ni tes crédits.</p>
-              <ol className="flex flex-col gap-3">
-                {r.questions.map((q) => (
-                  <li key={q.position} className="card flex flex-col gap-2 p-4">
-                    <p className="w-fit rounded-full border-3 border-ink bg-lilac px-3 py-0.5 text-sm font-bold">
-                      {themeLabel(q.theme)}
-                    </p>
-                    <h3 className="text-lg">
-                      {q.position}. {q.prompt}
-                    </h3>
-                    {q.top.length > 0 && (
-                      <p>
-                        <span className="font-bold">Les plus données : </span>
-                        {q.top.map((a) => a.label).join(', ')}
-                      </p>
-                    )}
-                    <p className="text-sm">{q.anecdote}</p>
-                    <a
-                      className="text-xs underline"
-                      href={q.source.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Source : {q.source.title}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-        </>
+    <Deck
+      title={/^\d{4}-\d{2}-\d{2}$/.test(day) ? formatArchiveDay(day) : 'Archives'}
+      intro={
+        view &&
+        `${view.players} pilote${view.players > 1 ? 's' : ''} classé${view.players > 1 ? 's' : ''} ce jour-là.`
+      }
+      zone="jupiter"
+    >
+      <p>
+        <Link href="/archives">Toutes les archives</Link>
+      </p>
+      {missing && <p>{missing.charAt(0).toUpperCase() + missing.slice(1)}.</p>}
+      {view && (
+        <p>
+          Chaque manche se rejoue hors classement, sans effet sur ta journée ni tes crédits. Les
+          réponses rares ne sont jamais dévoilées.
+        </p>
       )}
-    </>
+      {view?.rounds.map((r) => (
+        <section key={r.round} className="stack" aria-labelledby={`r${r.round}`}>
+          <div className="row">
+            <h2 id={`r${r.round}`} className="grow">
+              Manche {r.round}
+            </h2>
+            <button className="btn btn-go" disabled={busy} onClick={() => replay(r.round)}>
+              Rejouer
+              <span className="sr-only"> la manche {r.round}</span>
+            </button>
+          </div>
+          <ol className="sheet past">
+            {r.questions.map((q) => (
+              <li key={q.position}>
+                <p className="muted">{themeLabel(q.theme)}</p>
+                <h3>{q.prompt}</h3>
+                {q.top.length > 0 && (
+                  <p>
+                    <strong>Les plus données : </strong>
+                    {q.top.map((a) => a.label).join(', ')}
+                  </p>
+                )}
+                <p>{q.anecdote}</p>
+                <Source source={q.source} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </Deck>
   );
 }
