@@ -37,8 +37,8 @@ export function Header() {
       <header className="mx-auto flex w-full max-w-5xl items-center gap-2 px-4 py-3">
         <Link
           href="/"
-          className="mr-auto flex items-center gap-2 font-display text-2xl font-bold uppercase tracking-wide sm:text-3xl"
-          aria-label="STELLAR, accueil"
+          className="mr-auto flex items-center gap-2 font-display text-2xl font-bold tracking-wide sm:text-3xl"
+          aria-label="Stellar, accueil"
         >
           <Rocket className="h-9 w-9" skin={shipOf(me).skin} />
           <span className="hl-night">Stellar</span>

@@ -1,11 +1,11 @@
-# STELLAR
+# Stellar
 
 Jeu quotidien de culture générale de [glsc.fr](https://glsc.fr), en ligne sur **https://stellar.glsc.fr**. Chaque
 jour à minuit (heure de Paris), une nouvelle partie : trois manches de sept questions « Cite un… », 20 secondes
 chacune. Plus ta réponse est rare parmi celles des joueurs du jour, plus ta fusée va loin. Une manche parfaite
 rattrape Voyager 1.
 
-> **Rien à gagner, rien à payer.** STELLAR est gratuit, sans publicité ni achat. Les crédits et les apparences de
+> **Rien à gagner, rien à payer.** Stellar est gratuit, sans publicité ni achat. Les crédits et les apparences de
 > vaisseau sont 100 % virtuels : ils ne s'achètent pas, ne se vendent pas, ne s'échangent pas et n'ont aucune
 > valeur. Aucun lot ni prix réel : ce n'est ni un jeu-concours ni une loterie.
 

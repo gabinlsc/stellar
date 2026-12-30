@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Mise en page des pages d'information : lisible, au style de STELLAR. */
+/** Mise en page des pages d'information : lisible, au style de Stellar. */
 export function LegalPage({
   title,
   updated,

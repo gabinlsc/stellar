@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import { LegalPage } from '@/components/LegalPage';
 import { CONTACT_EMAIL } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Confidentialité · STELLAR' };
+export const metadata: Metadata = { title: 'Confidentialité · Stellar' };
 
 export default function Confidentialite() {
   return (
     <LegalPage title="Confidentialité" updated="6 décembre 2026">
       <p>
-        STELLAR collecte le strict nécessaire pour fonctionner. Ni e-mail, ni nom, ni date de
+        Stellar collecte le strict nécessaire pour fonctionner. Ni e-mail, ni nom, ni date de
         naissance, ni donnée d’identité. Pas de publicité, pas de mesure d’audience, pas de traceur
         tiers : tout est servi depuis ce site.
       </p>
@@ -55,7 +55,7 @@ export default function Confidentialite() {
         Uniquement des cookies indispensables, qui ne demandent donc pas de consentement : la
         session de jeu (<code>stellar_sid</code>, 30 jours, prolongée à chaque visite) et, si tu en
         as un, le cookie de ton profil des jeux de glsc.fr (<code>glsc_sid</code>), transmis tel
-        quel au service des profils de glsc.fr pour te reconnaître : STELLAR ne le lit jamais
+        quel au service des profils de glsc.fr pour te reconnaître : Stellar ne le lit jamais
         lui-même. Quelques préférences d’affichage restent dans ton navigateur.
       </p>
 
@@ -73,7 +73,7 @@ export default function Confidentialite() {
 
       <h2>Ouvert à tous</h2>
       <p>
-        STELLAR est ouvert à tous les âges et ses contenus sont tous publics. Comme aucune donnée
+        Stellar est ouvert à tous les âges et ses contenus sont tous publics. Comme aucune donnée
         d’identité n’est demandée, rien ne change selon l’âge ; si tu as moins de 15 ans, parles-en
         quand même à tes parents.
       </p>

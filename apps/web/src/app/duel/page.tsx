@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DuelScreen } from '@/components/DuelScreen';
 
-export const metadata: Metadata = { title: 'Duel · STELLAR' };
+export const metadata: Metadata = { title: 'Duel · Stellar' };
 
 export default function Duel() {
   return (

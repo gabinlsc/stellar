@@ -42,7 +42,7 @@ export class PrivacyService {
     const out: Record<string, unknown> = {
       exportedAt: new Date().toISOString(),
       about:
-        'Données de ton compte STELLAR (https://stellar.glsc.fr). Les crédits et apparences sont virtuels et ' +
+        'Données de ton compte Stellar (https://stellar.glsc.fr). Les crédits et apparences sont virtuels et ' +
         'n’ont aucune valeur. Questions : pro@glsc.fr.',
       account: account ?? null,
       sessions: await one(

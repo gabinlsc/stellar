@@ -526,7 +526,7 @@ export function shareText(
   const grid = tiers.map((t) => (t ? TIER_EMOJI[t] : '⬛')).join('');
   const zone = zoneOf(score);
   return [
-    `STELLAR · ${date} · manche ${round}`,
+    `Stellar · ${date} · manche ${round}`,
     grid,
     `🚀 ${formatKm(scoreToKm(score))}${zone ? ` · ${zone.label}` : ''}`,
     url,

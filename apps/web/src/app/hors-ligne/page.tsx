@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Hors ligne · STELLAR' };
+export const metadata: Metadata = { title: 'Hors ligne · Stellar' };
 
 export default function HorsLigne() {
   return (
@@ -8,7 +8,7 @@ export default function HorsLigne() {
       <h1 className="text-3xl sm:text-4xl">Hors ligne</h1>
       <section className="card flex flex-col gap-3 p-5">
         <p>
-          Pas de réseau pour l’instant. STELLAR se joue en ligne : le chrono et les réponses sont
+          Pas de réseau pour l’instant. Stellar se joue en ligne : le chrono et les réponses sont
           vérifiés par le serveur. Ta partie t’attend, reviens dès que la connexion est rétablie.
         </p>
       </section>

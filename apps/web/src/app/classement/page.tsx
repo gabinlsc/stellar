@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LeaderboardScreen } from '@/components/LeaderboardScreen';
 
-export const metadata: Metadata = { title: 'Classement · STELLAR' };
+export const metadata: Metadata = { title: 'Classement · Stellar' };
 
 export default function Classement() {
   return (

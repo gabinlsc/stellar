@@ -1,4 +1,4 @@
-// Service worker de STELLAR : rend l'application installable et affiche une page hors ligne.
+// Service worker de Stellar : rend l'application installable et affiche une page hors ligne.
 // Seuls les fichiers statiques sont gardés en cache. L'API et le temps réel ne passent JAMAIS par le cache :
 // une partie se joue en ligne, le serveur seul fait foi.
 const VERSION = 'stellar-v1';

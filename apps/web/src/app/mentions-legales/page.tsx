@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
 import { CONTACT_EMAIL } from '@/lib/legal';
 
-export const metadata: Metadata = { title: 'Mentions légales · STELLAR' };
+export const metadata: Metadata = { title: 'Mentions légales · Stellar' };
 
 export default function MentionsLegales() {
   return (
     <LegalPage title="Mentions légales" updated="6 décembre 2026">
       <h2>Éditeur</h2>
       <p>
-        STELLAR est un jeu gratuit, sans publicité ni achat, édité à titre personnel par Gabin
+        Stellar est un jeu gratuit, sans publicité ni achat, édité à titre personnel par Gabin
         LESCOAT. Contact : <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. Directeur de la
         publication : Gabin LESCOAT.
       </p>
@@ -18,7 +18,7 @@ export default function MentionsLegales() {
       <p>IONOS SE, Elgendorfer Str. 57, 56410 Montabaur, Allemagne — www.ionos.fr.</p>
       <h2>Nature du service : ni jeu d’argent, ni jeu-concours, ni loterie</h2>
       <p>
-        STELLAR est un jeu de culture générale gratuit. Aucune somme n’est demandée pour jouer, rien
+        Stellar est un jeu de culture générale gratuit. Aucune somme n’est demandée pour jouer, rien
         ne s’achète, et aucun lot ni prix réel n’est jamais offert. Les crédits et les apparences de
         vaisseau sont 100 % virtuels : ils ne peuvent être ni achetés, ni vendus, ni échangés contre
         de l’argent, un bien ou un service, ni transférés entre joueurs, et n’ont aucune valeur. Le
@@ -28,7 +28,7 @@ export default function MentionsLegales() {
       <h2>Contenu du jeu</h2>
       <p>
         Les questions, les listes de réponses, les anecdotes et les textes du jeu sont écrits pour
-        STELLAR. Ils sont préparés avec soin et vérifiés, mais une erreur reste possible :
+        Stellar. Ils sont préparés avec soin et vérifiés, mais une erreur reste possible :
         signale-la avec le bouton « Je conteste » ou à{' '}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. Le mécanisme du jeu (réponse libre,
         plus une réponse est rare plus elle rapporte) est un principe de jeu ; il s’inspire de jeux
@@ -38,7 +38,7 @@ export default function MentionsLegales() {
       <ul>
         <li>Polices Fredoka et Space Grotesk : SIL Open Font License, servies depuis ce site.</li>
         <li>Icônes : Lucide, licence ISC.</li>
-        <li>Illustrations : dessinées pour STELLAR.</li>
+        <li>Illustrations : dessinées pour Stellar.</li>
       </ul>
       <h2>Contenus des joueurs</h2>
       <p>
