@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     'Le jeu quotidien de culture générale de glsc.fr : plus ta réponse est rare, plus ta fusée va loin. Gratuit, sans publicité, sans compte.',
   applicationName: 'STELLAR',
   icons: {
-    icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }],
+    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     apple: '/icons/apple-touch-icon.png',
   },
   appleWebApp: { capable: true, title: 'STELLAR', statusBarStyle: 'black-translucent' },
